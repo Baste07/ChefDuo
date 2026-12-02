@@ -13,6 +13,9 @@ export async function buildAdmin(dir,config){
  }
  await cp('admin/admin.css',dir+'/admin/admin.css');
  await cp('admin/product-placeholder.png',dir+'/assets/product-placeholder.png');
+ await cp('admin/login-visual.js',dir+'/assets/login-visual.js');
+ await cp('admin/login-visual-assets/chefduo-logo.jpg',dir+'/assets/chefduo-logo.jpg');
+ await cp('admin/login-visual-assets/login-ingredients',dir+'/assets/login-ingredients',{recursive:true});
  await writeFile(dir+'/admin/config.json',JSON.stringify({enabled:true,url:config.url,publishableKey:config.publishableKey,catalogEditing:false,allowLocalServices:false,allowLocalPreview:false},null,2));
  await writeFile(dir+'/_redirects','/ /admin/login/ 302\n');
  await writeFile(dir+'/404.html','<!doctype html><title>Not found</title><p>Page not found.</p>');

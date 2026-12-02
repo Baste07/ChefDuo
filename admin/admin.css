@@ -882,3 +882,155 @@ dialog::backdrop{background:rgb(18 25 15 / .52)}dialog form{gap:20px}dialog h2{m
 @media(prefers-reduced-motion:reduce){.nav .ui-icon{transition:none}}
 
 .nav a{padding-inline:11px}.nav>button{white-space:nowrap;padding-inline:8px;gap:7px;font-size:.9rem}.heading>.button.with-icon{white-space:nowrap;flex-shrink:0}
+
+/* ChefDuo login visual presentation. */
+.login-wrap--warm{max-width:none;width:100%;position:relative;isolation:isolate;min-height:100svh;padding:40px 24px;background:radial-gradient(ellipse at 9% 4%,#e7ebdc 0,transparent 44%),radial-gradient(ellipse at 96% 92%,#f1e5ce 0,transparent 45%),#f8f5ec}
+.login-background{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+.login-background::after{content:"";position:absolute;inset:0;background-image:radial-gradient(#9d967823 .7px,transparent .7px);background-size:23px 23px;opacity:.45}
+.login-decoration{position:absolute;width:110px;height:110px;opacity:.72;will-change:transform}
+.login-decoration svg{display:block;width:100%;height:100%}
+.login-decoration--chili{left:13%;top:10%;transform:rotate(-18deg);--tilt:-18deg;animation-delay:-3s}
+.login-decoration--garlic{right:15%;top:9%;width:96px;height:96px;--tilt:14deg;animation-delay:-9s}
+.login-decoration--hat{left:6%;top:46%;width:124px;height:124px;--tilt:-12deg;animation-delay:-5s}
+.login-decoration--cheese{right:6%;top:47%;width:118px;height:118px;--tilt:13deg;animation-delay:-12s}
+.login-decoration--herb{left:17%;bottom:7%;width:116px;height:116px;--tilt:17deg;animation-delay:-7s}
+.login-decoration--spice{right:17%;bottom:7%;width:96px;height:96px;--tilt:-12deg;animation-delay:-1s}
+.login--warm{width:100%;max-width:456px;padding:36px 40px 30px;border:1px solid #e5e0d2;border-radius:24px;background:#fffefa;box-shadow:0 20px 65px -30px #4f543943,0 3px 12px #5b533008;text-align:center}
+.login--warm .login-logo{display:block;width:82px;height:87px;object-fit:contain;margin:0 auto 18px;border-radius:13px;box-shadow:0 0 0 5px #f3f0e6}
+.login--warm .eyebrow{font-size:.65rem;font-weight:750;letter-spacing:.22em;color:#66734d;margin:0 0 9px}
+.login--warm h1{font-size:clamp(1.8rem,4vw,2.1rem);line-height:1.16;letter-spacing:-.045em;font-weight:720;margin:0 0 12px;color:#263126}
+.login--warm .login-intro{font-size:.9rem;line-height:1.55;margin:0 auto 30px;color:#6a7064}
+.login--warm form{display:grid;gap:19px;text-align:left}
+.login--warm .login-field{display:grid;gap:8px;font-size:.8rem;font-weight:650;color:#384331;text-align:left}
+.login--warm .login-field>label{font-size:inherit}
+.login--warm input{height:52px;min-height:52px;border:1px solid #d5d8c9;border-radius:11px;background:#fff;font-size:.93rem;font-weight:400;padding:13px 15px;transition:border-color .15s,box-shadow .15s}
+.login--warm input:hover{border-color:#a2ac8d}
+.login--warm input:focus{outline:none;border-color:#778b58;box-shadow:0 0 0 4px #83966225}
+.login--warm input[aria-invalid=true]{border-color:#c12f3b;box-shadow:none}
+.login--warm .login-password-wrap,.login--warm .login-input-wrap{position:relative;display:grid;gap:7px}
+.login--warm .login-password-wrap input{padding-right:54px}
+.login--warm .login-password-toggle{position:absolute;top:4px;right:4px;width:44px;height:44px;min-height:44px;padding:0;border:0;border-radius:8px;background:transparent;color:#6b765b}
+.login--warm .login-password-toggle:hover{background:#f1f3e9;color:#34472b}
+.login--warm button:focus-visible,.login--warm a:focus-visible{outline:3px solid #8a9a65;outline-offset:4px}
+.login--warm .login-forgot{justify-self:end;min-height:44px;margin:-16px -3px -10px 0;padding:7px 3px;border:0;background:none;color:#5e6f43;font-size:.78rem;font-weight:650;text-decoration:none}
+.login--warm .login-forgot:hover{text-decoration:underline;text-underline-offset:4px;color:#34472b}
+.login--warm .login-forgot[data-pending]{opacity:.6}
+.login--warm .login-submit{width:100%;min-height:52px;border-radius:11px;background:#c92f3d;border-color:#c92f3d;box-shadow:0 4px 9px #bd2f3b17;font-size:.91rem;font-weight:700;transition:background .15s,box-shadow .15s,transform .15s}
+.login--warm .login-submit:hover:not(:disabled){background:#ad2533;border-color:#ad2533;box-shadow:0 6px 14px #bd2f3b24;transform:translateY(-1px)}
+.login--warm .login-submit:active:not(:disabled){transform:translateY(0)}
+.login--warm .login-submit:disabled{opacity:.68;cursor:wait;box-shadow:none}
+.login--warm .login-submit[aria-busy=true]::before{content:"";width:14px;height:14px;flex:none;border:2px solid #ffffff55;border-top-color:#fff;border-radius:50%;animation:login-spin .8s linear infinite}
+.login--warm .login-message:empty{display:none}
+.login--warm .login-message{margin:0;font-size:.82rem;line-height:1.55;overflow-wrap:anywhere}
+.login--warm .field-feedback{font-size:.76rem;font-weight:450;line-height:1.4}
+.login--warm .login-footer{border-top:1px solid #eeece3;margin-top:26px;padding-top:22px}
+.login--warm .login-back{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:44px;color:#656e5b;font-size:.77rem;text-decoration:none;border-radius:6px}
+.login--warm .login-back:hover{color:#37452d;text-decoration:underline;text-underline-offset:4px}
+.login--warm .notice{font-size:.8rem;text-align:left}
+@keyframes login-float{0%,100%{transform:translateY(0)rotate(var(--tilt,0deg))}50%{transform:translateY(-13px)rotate(calc(var(--tilt,0deg) + 3deg))}}
+@keyframes login-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:no-preference){.login-decoration{animation-name:login-float;animation-duration:15s;animation-iteration-count:infinite;animation-timing-function:ease-in-out}}
+@media(max-width:800px){.login-decoration{opacity:.5;width:85px;height:85px}.login-decoration--chili{left:3%;top:5%}.login-decoration--garlic{right:3%;top:5%}.login-decoration--hat{left:-1%;top:49%}.login-decoration--cheese{right:-2%;top:54%}.login-decoration--herb{left:3%;bottom:3%}.login-decoration--spice{right:3%;bottom:3%}}
+@media(max-width:520px){.login-wrap--warm{padding:30px 16px}.login--warm{padding:30px 26px 22px;border-radius:20px;box-shadow:0 12px 38px -22px #4f543943}.login--warm .login-logo{width:70px;height:74px;margin-bottom:17px}.login--warm .login-intro{font-size:.84rem;margin-bottom:25px}.login-decoration--hat,.login-decoration--cheese,.login-decoration--spice{display:none}.login-decoration--chili{left:-17px;top:5px;width:72px;height:72px}.login-decoration--garlic{right:-12px;top:2px;width:63px;height:63px}.login-decoration--herb{left:auto;right:-19px;bottom:5px;width:78px;height:78px}.login--warm .login-footer{margin-top:22px;padding-top:15px}}
+@media(max-width:350px){.login-wrap--warm{padding:24px 12px}.login--warm{padding:27px 22px 20px}.login--warm .login-intro{max-width:220px}}
+@media(prefers-reduced-motion:reduce){.login-decoration{animation:none;will-change:auto}.login--warm input,.login--warm .login-submit{transition:none}.login--warm .login-submit:hover:not(:disabled){transform:none}.login--warm .login-submit[aria-busy=true]::before{animation:none}}
+
+
+/* Soft clay artwork revision; decorations reduced 18%: the accepted login card and all Auth behavior remain unchanged. */
+.login-background--premium .login-decoration{height:auto;opacity:1;animation:none;transform:rotate(var(--tilt,0deg));will-change:transform}
+.login-background--premium .login-decoration img{display:block;width:100%;height:auto;pointer-events:none;user-select:none;-webkit-user-drag:none}
+.login-background--premium .login-decoration--chili{width:295px;left:-51px;top:4%;--tilt:-23deg}
+.login-background--premium .login-decoration--garlic{width:225px;right:8%;top:-64px;--tilt:15deg}
+.login-background--premium .login-decoration--hat{width:250px;left:8%;top:43%;--tilt:-15deg}
+.login-background--premium .login-decoration--cheese{width:320px;right:-82px;top:46%;--tilt:11deg}
+.login-background--premium .login-decoration--herb{width:324px;left:-31px;bottom:-56px;--tilt:12deg}
+.login-background--premium .login-decoration--spice{width:221px;right:15%;bottom:-53px;--tilt:-16deg}
+@keyframes ingredient-chili{0%,100%{transform:translate3d(0,0,0)rotate(-23deg)}50%{transform:translate3d(8px,-14px,0)rotate(-20deg)}}
+@keyframes ingredient-garlic{0%,100%{transform:translate3d(0,0,0)rotate(15deg)}50%{transform:translate3d(-9px,12px,0)rotate(12deg)}}
+@keyframes ingredient-hat{0%,100%{transform:translate3d(0,0,0)rotate(-15deg)}50%{transform:translate3d(9px,-11px,0)rotate(-17deg)}}
+@keyframes ingredient-cheese{0%,100%{transform:translate3d(0,0,0)rotate(11deg)}50%{transform:translate3d(-11px,-8px,0)rotate(14deg)}}
+@keyframes ingredient-herb{0%,100%{transform:translate3d(0,0,0)rotate(12deg)}50%{transform:translate3d(8px,-12px,0)rotate(9deg)}}
+@keyframes ingredient-spice{0%,100%{transform:translate3d(0,0,0)rotate(-16deg)}50%{transform:translate3d(-7px,-13px,0)rotate(-13deg)}}
+@media(prefers-reduced-motion:no-preference){
+ .login-background--premium .login-decoration--chili{animation:ingredient-chili 24s ease-in-out -8s infinite}
+ .login-background--premium .login-decoration--garlic{animation:ingredient-garlic 29s ease-in-out -16s infinite}
+ .login-background--premium .login-decoration--hat{animation:ingredient-hat 31s ease-in-out -7s infinite}
+ .login-background--premium .login-decoration--cheese{animation:ingredient-cheese 27s ease-in-out -19s infinite}
+ .login-background--premium .login-decoration--herb{animation:ingredient-herb 34s ease-in-out -12s infinite}
+ .login-background--premium .login-decoration--spice{animation:ingredient-spice 32s ease-in-out -24s infinite}
+}
+@media(max-width:1150px){
+ .login-background--premium .login-decoration--hat{width:213px;left:-25px}
+ .login-background--premium .login-decoration--cheese{width:271px;right:-98px}
+ .login-background--premium .login-decoration--herb{width:271px;left:-66px}
+ .login-background--premium .login-decoration--spice{width:205px;right:-29px;bottom:-49px}
+ .login-background--premium .login-decoration--garlic{width:197px;right:-37px;top:-61px}
+}
+@media(max-width:800px){
+ .login-background--premium .login-decoration--chili{width:213px;left:-75px;top:1%}
+ .login-background--premium .login-decoration--garlic{width:172px;right:-51px;top:-51px}
+ .login-background--premium .login-decoration--hat{width:189px;left:-82px;top:46%}
+ .login-background--premium .login-decoration--cheese{width:205px;right:-102px;top:50%}
+ .login-background--premium .login-decoration--herb{width:246px;left:-90px;bottom:-45px}
+ .login-background--premium .login-decoration--spice{width:172px;right:-57px;bottom:-41px}
+}
+@media(max-width:520px){
+ .login-background--premium .login-decoration--hat,.login-background--premium .login-decoration--cheese,.login-background--premium .login-decoration--spice{display:none}
+ .login-background--premium .login-decoration--chili{width:141px;left:-56px;top:-18px}
+ .login-background--premium .login-decoration--garlic{width:108px;right:-34px;top:-32px}
+ .login-background--premium .login-decoration--herb{width:168px;left:auto;right:-69px;bottom:-34px}
+}
+@media(prefers-reduced-motion:reduce){.login-background--premium .login-decoration{animation:none;will-change:auto}}
+
+
+/* Isolated ambient refinement; approved ingredients/card geometry remain intact. */
+.login-background--premium::after{display:none}
+.login-ambient{position:absolute;inset:-24px;background:radial-gradient(ellipse at 8% 22%,#a5b68328,transparent 39%),radial-gradient(ellipse at 94% 78%,#e5bf7136,transparent 39%),radial-gradient(ellipse at 94% 8%,#c9514820,transparent 31%);opacity:.8;pointer-events:none}
+.login-flow{position:absolute;width:420px;height:380px;color:#7a8b54;opacity:.15;pointer-events:none}
+.login-flow--nw{left:-90px;top:60px}
+.login-flow--se{right:-100px;bottom:70px;transform:rotate(180deg);color:#ab873f;opacity:.16}
+.login-motion-control{position:absolute;right:22px;bottom:15px;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:44px;padding:8px 12px;border:1px solid #d8dbcd;border-radius:24px;background:#fffefaa6;color:#5b684b;font:inherit;font-size:.72rem;cursor:pointer;transition:background-color .18s,border-color .18s,box-shadow .18s}
+.login-motion-control:hover{background:#fffefa;border-color:#a9b394}
+.login-motion-control:active{background:#edf0e5}
+.login-motion-control:focus-visible{outline:3px solid #83965f;outline-offset:3px}
+.login--warm input{transition:border-color .2s,box-shadow .2s,background-color .2s}
+.login--warm .login-password-toggle,.login--warm .login-forgot,.login--warm .login-back{transition:color .18s,background-color .18s,box-shadow .18s}
+.login--warm .login-password-toggle:active{background:#e5ead9}
+.login--warm .login-submit{transition:background-color .2s,border-color .2s,box-shadow .2s,transform .2s}
+.login--warm .login-submit:active:not(:disabled){background:#98222e;border-color:#98222e;box-shadow:0 2px 5px #9c263c1c;transform:translateY(1px)}
+@keyframes clay-chili{0%,100%{transform:translate3d(0,0,0)rotate(-23deg)}50%{transform:translate3d(10px,-14px,0)rotate(-20deg)}}
+@keyframes clay-garlic{0%,100%{transform:translate3d(0,0,0)rotate(15deg)}50%{transform:translate3d(-12px,10px,0)rotate(12deg)}}
+@keyframes clay-hat{0%,100%{transform:translate3d(0,0,0)rotate(-15deg)}50%{transform:translate3d(11px,-12px,0)rotate(-12.5deg)}}
+@keyframes clay-cheese{0%,100%{transform:translate3d(0,0,0)rotate(11deg)}50%{transform:translate3d(-14px,-10px,0)rotate(14deg)}}
+@keyframes clay-herb{0%,100%{transform:translate3d(0,0,0)rotate(12deg)}50%{transform:translate3d(12px,-13px,0)rotate(9deg)}}
+@keyframes clay-spice{0%,100%{transform:translate3d(0,0,0)rotate(-16deg)}50%{transform:translate3d(-10px,12px,0)rotate(-13deg)}}
+@keyframes login-ambient-drift{0%,100%{transform:translate3d(-8px,4px,0);opacity:.65}50%{transform:translate3d(10px,-8px,0);opacity:.9}}
+@keyframes login-card-enter{from{opacity:0;transform:translate3d(0,10px,0)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:no-preference){
+ .login-background--premium .login-decoration--chili{animation:clay-chili 12s ease-in-out -4s infinite}
+ .login-background--premium .login-decoration--garlic{animation:clay-garlic 15s ease-in-out -9s infinite}
+ .login-background--premium .login-decoration--hat{animation:clay-hat 18s ease-in-out -5s infinite}
+ .login-background--premium .login-decoration--cheese{animation:clay-cheese 16s ease-in-out -11s infinite}
+ .login-background--premium .login-decoration--herb{animation:clay-herb 20s ease-in-out -8s infinite}
+ .login-background--premium .login-decoration--spice{animation:clay-spice 17s ease-in-out -13s infinite}
+ .login-ambient{animation:login-ambient-drift 28s ease-in-out -7s infinite;will-change:transform,opacity}
+ .login--warm{animation:login-card-enter .52s cubic-bezier(.2,.7,.2,1) both}
+}
+.login-wrap--warm[data-motion-paused=true] .login-decoration,.login-wrap--warm[data-motion-paused=true] .login-ambient{animation-play-state:paused}
+@media(max-width:800px){.login-flow{width:250px;height:290px;opacity:.11}.login-flow--nw{left:-110px;top:60px}.login-flow--se{right:-120px;bottom:55px}}
+@media(max-width:520px){
+ .login-wrap--warm{padding-bottom:78px}
+ .login-flow--se{display:none}.login-flow--nw{width:175px;height:190px;left:-94px;top:35px;opacity:.1}
+ .login-ambient{inset:0;background:radial-gradient(ellipse at 100% 5%,#c9514814,transparent 34%),radial-gradient(ellipse at 100% 100%,#e5bf7124,transparent 40%);animation:none;will-change:auto}
+ .login-motion-control{left:0;right:0;bottom:12px;width:max-content;margin-inline:auto}
+}
+@media(max-height:720px)and(min-width:521px){.login-wrap--warm{padding-bottom:78px}}
+@media(prefers-reduced-motion:reduce){
+ .login-background--premium .login-decoration,.login-ambient,.login--warm{animation:none;will-change:auto}
+ .login-motion-control{display:none}
+ .login--warm input,.login--warm .login-password-toggle,.login--warm .login-forgot,.login--warm .login-back,.login--warm .login-submit{transition:none}
+ .login--warm .login-submit:hover:not(:disabled),.login--warm .login-submit:active:not(:disabled){transform:none}
+}
+@media(prefers-reduced-motion:reduce)and(max-width:520px){.login-wrap--warm{padding-bottom:30px}}
+@media(prefers-reduced-motion:reduce)and(max-width:350px){.login-wrap--warm{padding-bottom:24px}}
+@media(prefers-reduced-motion:reduce)and(max-height:720px)and(min-width:521px){.login-wrap--warm{padding-bottom:40px}}
