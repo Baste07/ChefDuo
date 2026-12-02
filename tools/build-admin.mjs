@@ -1,28 +1,58 @@
-// Repository-only Admin build: no customer artifact, SQL, journal or vault input.
-import {build} from 'esbuild';
-import {readFile,writeFile,mkdir,cp,rm} from 'node:fs/promises';
-import {resolve,dirname} from 'node:path';
+// Build the exact reviewed static Admin release snapshot.
+// No compilation, config rewriting, upload or deployment occurs here.
+import {createHash} from 'node:crypto';
+import {readFile, readdir, mkdir, copyFile, rm} from 'node:fs/promises';
+import {resolve, dirname, relative, sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {validateServiceConfig} from '../admin/config-policy.js';
-export async function buildAdmin(dir,config){
- validateServiceConfig(config,'https://chefduo-auth-preflight.pages.dev/');
- await mkdir(dir,{recursive:true});
- await build({entryPoints:['admin/app.js'],bundle:true,format:'esm',outfile:dir+'/assets/app.js',minify:true});
- for(const route of ['','login','products','products/new','categories','audit-logs','settings','admins','accept','recover']){
-  await mkdir(dir+'/admin/'+route,{recursive:true});await cp('admin/'+route+'/index.html',dir+'/admin/'+route+'/index.html');
- }
- await cp('admin/admin.css',dir+'/admin/admin.css');
- await writeFile(dir+'/admin/config.json',JSON.stringify({enabled:true,url:config.url,publishableKey:config.publishableKey,catalogEditing:false,allowLocalServices:false,allowLocalPreview:false},null,2));
- await writeFile(dir+'/_redirects','/ /admin/login/ 302\n');
- await writeFile(dir+'/404.html','<!doctype html><title>Not found</title><p>Page not found.</p>');
- await writeFile(dir+'/_headers',`/*\n  Cache-Control: no-store\n  X-Content-Type-Options: nosniff\n  X-Frame-Options: DENY\n  Referrer-Policy: no-referrer\n  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' blob: data: https://mprtxauuwvhkicjpkhvw.supabase.co; connect-src 'self' https://mprtxauuwvhkicjpkhvw.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'\n`);
+
+const root = process.cwd();
+const source = resolve(root, 'admin-release');
+const output = resolve(root, 'dist-admin');
+const manifestPath = resolve(root, 'admin-release-manifest.json');
+
+async function filesBelow(dir, prefix = '') {
+  const found = [];
+  for (const item of await readdir(dir, {withFileTypes:true})) {
+    const rel = prefix ? `${prefix}/${item.name}` : item.name;
+    if (item.isSymbolicLink()) throw new Error(`Symlink not allowed in release snapshot: ${rel}`);
+    if (item.isDirectory()) found.push(...await filesBelow(resolve(dir, item.name), rel));
+    else if (item.isFile()) found.push(rel);
+    else throw new Error(`Unsupported entry in release snapshot: ${rel}`);
+  }
+  return found.sort();
 }
-if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
- const dir=resolve('dist-admin');if(dirname(dir)!==process.cwd())throw Error('Unexpected output');
- const saved=JSON.parse(await readFile('admin/config.json','utf8'));
- const config={url:process.env.CHEFDUO_PUBLIC_URL||saved.url,publishableKey:process.env.CHEFDUO_PUBLIC_KEY||saved.publishableKey};
- // These two variables are deliberately public. No secret/service key is read.
- validateServiceConfig(config,'https://chefduo-auth-preflight.pages.dev/');
- await rm(dir,{recursive:true,force:true});await buildAdmin(dir,config);
- console.log('Built dist-admin: Admin-only; catalog editing OFF; no upload or deployment.');
+
+export async function buildAdmin() {
+  const manifest = JSON.parse(await readFile(manifestPath, 'utf8'));
+  const listed = new Map(manifest.files.map(entry => [entry.path, entry]));
+  if (listed.size !== manifest.fileCount || listed.size !== manifest.files.length)
+    throw new Error('Release manifest contains duplicate paths or an incorrect file count');
+  const actualPaths = await filesBelow(source);
+  const expectedPaths = [...listed.keys()].sort();
+  if (JSON.stringify(actualPaths) !== JSON.stringify(expectedPaths))
+    throw new Error(`Release snapshot paths differ from manifest. Actual=${actualPaths.length}; expected=${expectedPaths.length}`);
+  for (const path of actualPaths) {
+    if (path.startsWith('/') || path.split('/').includes('..') || path.includes('\\'))
+      throw new Error(`Unsafe release path: ${path}`);
+    const data = await readFile(resolve(source, path));
+    const entry = listed.get(path);
+    const digest = createHash('sha256').update(data).digest('hex');
+    if (data.length !== entry.bytes || digest !== entry.sha256)
+      throw new Error(`Release integrity check failed: ${path}`);
+  }
+  await rm(output, {recursive:true, force:true});
+  await mkdir(output, {recursive:true});
+  for (const path of actualPaths) {
+    const target = resolve(output, path);
+    await mkdir(dirname(target), {recursive:true});
+    await copyFile(resolve(source, path), target, 0);
+  }
+  console.log(`Built dist-admin from verified release snapshot: ${actualPaths.length} files.`);
 }
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (dirname(output) !== root || relative(root, output).split(sep)[0] !== 'dist-admin')
+    throw new Error('Unexpected build output path');
+  await buildAdmin();
+}
+

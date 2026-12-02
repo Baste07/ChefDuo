@@ -1,0 +1,11 @@
+{
+  "enabled": true,
+  "url": "https://mprtxauuwvhkicjpkhvw.supabase.co",
+  "publishableKey": "sb_publishable_1g9cyDSxgMS75Bi1GVJpMQ_7xB6fqMi",
+  "catalogEditing": "atomic-v1",
+  "capabilityRead": true,
+  "imageEditing": true,
+  "existingItemsOnly": true,
+  "allowLocalServices": false,
+  "allowLocalPreview": false
+}

@@ -1,0 +1,166 @@
+{
+  "package": "ChefDuo LIVE Admin login visual transfer (STAGING presentation; LIVE auth preserved)",
+  "fileCount": 32,
+  "files": [
+    {
+      "path": "404.html",
+      "bytes": 61,
+      "sha256": "24b100494529d513dbdd2727c06520a256965ab737498472191e460a5c15f5a4"
+    },
+    {
+      "path": "_headers",
+      "bytes": 480,
+      "sha256": "93430cdb3b5e36fc641382ae15676f57fca0cde541b5bc9e600ea2bf5bb31cf4"
+    },
+    {
+      "path": "_redirects",
+      "bytes": 20,
+      "sha256": "18c5e841d0a5c5f41dfcf68e2589d0244152d7746662faaf4de2c9f4a2283996"
+    },
+    {
+      "path": "admin/accept/index.html",
+      "bytes": 673,
+      "sha256": "26aba750415981297da6b1ff25f75347549ca3e564be4ac96a7c61e46c3360fe"
+    },
+    {
+      "path": "admin/admin.css",
+      "bytes": 76794,
+      "sha256": "04d30bec7ff32dad7394b816e7e78910124868218c23c007c541e100c3c92dbf"
+    },
+    {
+      "path": "admin/admins/index.html",
+      "bytes": 673,
+      "sha256": "26aba750415981297da6b1ff25f75347549ca3e564be4ac96a7c61e46c3360fe"
+    },
+    {
+      "path": "admin/audit-logs/index.html",
+      "bytes": 629,
+      "sha256": "6dd27585adca22aa68a8f751a7cb77c9cb2e80cf4db6c1a81cf2eb0621480f35"
+    },
+    {
+      "path": "admin/categories/index.html",
+      "bytes": 629,
+      "sha256": "6dd27585adca22aa68a8f751a7cb77c9cb2e80cf4db6c1a81cf2eb0621480f35"
+    },
+    {
+      "path": "admin/config.json",
+      "bytes": 317,
+      "sha256": "c3cae34e59cf54250ee5a6b5cfddb37934d9e5cd482aa52e686228e256deacf2"
+    },
+    {
+      "path": "admin/index.html",
+      "bytes": 623,
+      "sha256": "1fdc47a3fc114722d2d3af52a0907cab2b5508e9803ba194be13ba9322518281"
+    },
+    {
+      "path": "admin/login/index.html",
+      "bytes": 696,
+      "sha256": "3b2ef15bfbe9376816cc607c95d04df7016220a4cfd7e9651a419863470f36bd"
+    },
+    {
+      "path": "admin/products/index.html",
+      "bytes": 629,
+      "sha256": "6dd27585adca22aa68a8f751a7cb77c9cb2e80cf4db6c1a81cf2eb0621480f35"
+    },
+    {
+      "path": "admin/products/new/index.html",
+      "bytes": 635,
+      "sha256": "610645f73a6850ab8e71ba80be0338392923aa37294b8b8a511da497a59baaba"
+    },
+    {
+      "path": "admin/promotions/index.html",
+      "bytes": 629,
+      "sha256": "6dd27585adca22aa68a8f751a7cb77c9cb2e80cf4db6c1a81cf2eb0621480f35"
+    },
+    {
+      "path": "admin/recover/index.html",
+      "bytes": 673,
+      "sha256": "26aba750415981297da6b1ff25f75347549ca3e564be4ac96a7c61e46c3360fe"
+    },
+    {
+      "path": "admin/settings/index.html",
+      "bytes": 629,
+      "sha256": "6dd27585adca22aa68a8f751a7cb77c9cb2e80cf4db6c1a81cf2eb0621480f35"
+    },
+    {
+      "path": "assets/app.js",
+      "bytes": 408784,
+      "sha256": "2f5fff0b540b441bce4017b21cef1956a4b51941c0e7c411a666b21eba4d7bf1"
+    },
+    {
+      "path": "assets/chefduo-logo.jpg",
+      "bytes": 34008,
+      "sha256": "f404f1569e80943a5db71f69eb951420b48c72a62dadfcbc8ef6a3cfbcba794d"
+    },
+    {
+      "path": "assets/login-ingredients/cheese-small.webp",
+      "bytes": 6498,
+      "sha256": "25409859ae52659f773dfbf18a6e760b33ebc254ff63ff0c4259c3639d92a7ec"
+    },
+    {
+      "path": "assets/login-ingredients/cheese.webp",
+      "bytes": 18354,
+      "sha256": "90f2ff95152723dcc722289c4a97835acb144729482547efd08bf6a9575ca0e3"
+    },
+    {
+      "path": "assets/login-ingredients/chili-small.webp",
+      "bytes": 5942,
+      "sha256": "27994465657765bee729361dc28b393c0173102b9f2d690ad2db6545ced5e9ae"
+    },
+    {
+      "path": "assets/login-ingredients/chili.webp",
+      "bytes": 16320,
+      "sha256": "29e85c5dcef09e7b205205bd73b3ae87daa944a810fe3f584bd93ec9a06cf53b"
+    },
+    {
+      "path": "assets/login-ingredients/garlic-small.webp",
+      "bytes": 8516,
+      "sha256": "4dc3b0376cd518520bb6f6dccb95ee692defe770baf75e1cc570b39b6bdbebfc"
+    },
+    {
+      "path": "assets/login-ingredients/garlic.webp",
+      "bytes": 24798,
+      "sha256": "6ee66c20fe6c8435b9164f640fbca37eb820cf4882d5cd1e8e84ca6e2b2d3e90"
+    },
+    {
+      "path": "assets/login-ingredients/hat-small.webp",
+      "bytes": 7698,
+      "sha256": "29122122aac5e56f6100bc5cacf4fcc9b50d74d1e81ecc6bd42afa42707db46a"
+    },
+    {
+      "path": "assets/login-ingredients/hat.webp",
+      "bytes": 22778,
+      "sha256": "bad6fac82068a48d6b8ef6487c2bf3a4deef3446e04b5d8480624e27ac5f96bc"
+    },
+    {
+      "path": "assets/login-ingredients/herb-small.webp",
+      "bytes": 9174,
+      "sha256": "d2026ebf10bde9c884d85d06217adcde2e44abf1cc2bfa45b01098232e17ca37"
+    },
+    {
+      "path": "assets/login-ingredients/herb.webp",
+      "bytes": 26354,
+      "sha256": "87daed87dfa0f3d6f73e7172f0ca609d3938678486c3da818f71f82ccb38ac0e"
+    },
+    {
+      "path": "assets/login-ingredients/spice-small.webp",
+      "bytes": 6670,
+      "sha256": "67bebc4a7cf378c9b769b3eee6c815c8276d7d6ba4407b6bc42b9a3f9dfb03df"
+    },
+    {
+      "path": "assets/login-ingredients/spice.webp",
+      "bytes": 18390,
+      "sha256": "b8b6eefefa7ca682efa27bc91411f735c1f1adf5379b7de5b9003ea87885a340"
+    },
+    {
+      "path": "assets/login-visual.js",
+      "bytes": 8588,
+      "sha256": "a6eb7355d526c7ebd1964f6a40a838a6edc15a1b5e65e69b1cef288b457374a6"
+    },
+    {
+      "path": "assets/product-placeholder.png",
+      "bytes": 74,
+      "sha256": "28f06fb9203d5b04d6b4bf9baae0e2e986414d3982ea1725d4085550fd0c64de"
+    }
+  ]
+}
