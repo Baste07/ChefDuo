@@ -2,7 +2,7 @@ import {verifiedPublication,publicationCards,hiddenContent,itemCount} from './pu
 import {icon} from './icons.js';
 import{spiceLabel}from'../spice-level.js';
 import{confirmAction as decision}from'./ui-feedback.js';
-import {catalogChanges,publicationReview,manilaDate,recoveryLabel} from './draft-review.js';
+import {catalogChanges,publicationReview,dateTimeLabel,recoveryLabel} from './draft-review.js';
 import {labelSummary} from './promotions.js';
 
 const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
@@ -38,7 +38,7 @@ function changeList(changes,before,after){
  }return list;
 }
 function frame(modal,title,subtitle){
- const {d,f}=modal(title);d.classList.add('draft-dialog');f.classList.add('draft-dialog-form');f.addEventListener('submit',event=>event.preventDefault());const h=f.querySelector('h2');const header=el('header','draft-dialog-header'),intro=el('div');intro.append(h,el('p','muted',subtitle));header.append(intro,el('span','draft-current','Current draft'));
+ const {d,f}=modal(title);d.classList.add('draft-dialog');f.classList.add('draft-dialog-form');f.addEventListener('submit',event=>event.preventDefault());const h=f.querySelector('h2');const header=el('header','draft-dialog-header'),intro=el('div');intro.append(h);if(subtitle)intro.append(el('p','muted',subtitle));header.append(intro);
  const body=el('div','draft-dialog-body'),footer=el('footer','draft-dialog-footer');f.replaceChildren(header,body,footer);const status=el('p','draft-dialog-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');body.append(status);return{d,f,h,header,body,footer,status};
 }
 function safeError(error){
@@ -47,9 +47,9 @@ function safeError(error){
  return error.message||'This draft could not be reviewed. Choose another version or reload.';
 }
 
-export async function openPublicationReview({drafts,guard,modal,onCommitted,onDraftChanged=async()=>{},notify,onStateChange=()=>{}}){
+export async function openPublicationReview({drafts,guard,modal,getSavedAt=()=>null,onCommitted,onDraftChanged=async()=>{},notify,onStateChange=()=>{}}){
  guard();let version=drafts.version,sequence=drafts.sequence,catalog=structuredClone(drafts.catalog),review=null;
- const previous=document.activeElement,ui=frame(modal,'Review changes','Review your updates before publishing to your live menu.');
+ const previous=document.activeElement,ui=frame(modal,'Review changes','');
  ui.d.classList.add('publication-review-dialog');ui.header.querySelector('.draft-current')?.remove();ui.header.firstChild.className='publication-header-copy';const mark=el('span','publication-header-icon');mark.append(icon('file-pen',24));ui.header.prepend(mark);
  let busy=false,locked=false;const originalClose=ui.d.close.bind(ui.d);ui.d.close=(...args)=>{if(!busy)originalClose(...args);};
  const close=control('Close',()=>ui.d.close()),closeIcon=control('',()=>ui.d.close(),'publication-close');closeIcon.append(icon('x',20));closeIcon.setAttribute('aria-label','Close review changes');ui.header.append(closeIcon);
@@ -89,7 +89,8 @@ export async function openPublicationReview({drafts,guard,modal,onCommitted,onDr
   version=drafts.version;sequence=drafts.sequence;catalog=structuredClone(drafts.catalog);
   review=await verifiedPublication(drafts,{version,sequence,catalog});if(!ui.d.open)return;
   locked=false;refresh.hidden=true;ui.status.removeAttribute('role');ui.status.setAttribute('role','status');ui.status.textContent='';ui.body.replaceChildren(ui.status);
-  const summary=el('section','publication-summary');summary.append(el('p','publication-summary-eyebrow','Pending publication'),el('h3','',itemCount(review.changes.length)),el('p','',review.changes.length?'Review each customer-visible change below. Nothing is live until you publish.':'Your saved public menu matches what customers can see.'));ui.body.append(summary);
+  const summary=el('section','publication-summary'),savedAt=getSavedAt?.();if(savedAt)summary.append(el('p','publication-summary-eyebrow','Saved: '+dateTimeLabel(savedAt)));summary.append(el('h3','',itemCount(review.changes.length)));ui.body.append(summary);
+  if(!savedAt&&typeof drafts.recoveryOptions==='function')drafts.recoveryOptions().then(data=>{const current=data?.version===version?(data.options||[]).filter(option=>option.event_version===version&&option.recorded_at).sort((a,b)=>new Date(b.recorded_at)-new Date(a.recorded_at))[0]:null;if(current&&ui.d.open&&drafts.version===version)summary.prepend(el('p','publication-summary-eyebrow','Saved: '+dateTimeLabel(current.recorded_at)));}).catch(()=>{});
   if(review.changes.length)ui.body.append(publicationCards(review.changes,review.published,review.visible,catalog,{onUndo:undo,canUndo:change=>drafts.editingEnabled&&(change.section!=='categories'||drafts.categoryEditing)&&(change.type!=='Edited'||change.fields.some(f=>['name','description','category_id','price_cents','variants','flavors','image_url','image_path','status','available','sort_order','featured_order','promotions','spice_level'].includes(f.field)))}));
   const hidden=hiddenContent(review.unpublished);if(hidden)ui.body.append(hidden);
   if(!drafts.publishingEnabled&&review.changes.length)ui.status.textContent='Publishing is currently paused.';controls();
@@ -99,7 +100,7 @@ export async function openPublicationReview({drafts,guard,modal,onCommitted,onDr
 }
 
 export async function openDraftHistory({drafts,guard,modal,onCommitted,notify}){
- guard();if(pendingRecovery)throw Error('Reload to check the current draft before restoring again.');const version=drafts.version,sequence=drafts.sequence,catalog=structuredClone(drafts.catalog);const ui=frame(modal,'Draft history','Choose an earlier draft to review.');
+ guard();if(pendingRecovery)throw Error('Reload to check the current draft before restoring again.');const version=drafts.version,sequence=drafts.sequence,catalog=structuredClone(drafts.catalog);const ui=frame(modal,'Draft history','');
  ui.d.classList.add('draft-history-dialog');
  const canPublish=drafts.publishingEnabled===true;
  const cancel=control('Cancel',()=>ui.d.close()),restore=control(canPublish?'Restore & Publish':'Restore draft',()=>confirm(canPublish));restore.className='primary';restore.disabled=true;ui.footer.append(cancel,restore);ui.status.textContent='Loading saved drafts…';
@@ -124,10 +125,10 @@ export async function openDraftHistory({drafts,guard,modal,onCommitted,notify}){
   },'primary');ui.footer.replaceChildren(back,accept);back.focus();
  };
  const show=async snapshot=>{
-  if(attempted)return;chosen=snapshot;reviewed=null;restore.disabled=true;draftOnly.disabled=true;const token=++request;review.replaceChildren(el('h3','',recoveryLabel(snapshot)),el('p','muted','Loading changes…'));ui.status.textContent='';
+  if(attempted)return;chosen=snapshot;reviewed=null;restore.disabled=true;draftOnly.disabled=true;const token=++request;review.replaceChildren(el('h3','','Recovery option: '+recoveryLabel(snapshot)),el('p','muted','Loading changes…'));ui.status.textContent='';
   try{const result=await(canPublish?drafts.previewRestoreAndPublish(snapshot):drafts.previewRecovery(snapshot));if(token!==request||!ui.d.open)return;
    if(result.version!==version||drafts.version!==version||result.sequence!==sequence||result.event_id!==snapshot.event_id||result.snapshot_side!==snapshot.snapshot_side||result.digest!==snapshot.digest)throw Error('The draft changed. Reload before restoring.');
-   const changes=catalogChanges(catalog,result.catalog);reviewed=result;review.replaceChildren(el('h3','',recoveryLabel(result)),el('p','muted','Review the changes before restoring this saved state.'));
+   const changes=catalogChanges(catalog,result.catalog);reviewed=result;review.replaceChildren(el('h3','','Recovery option: '+recoveryLabel(result)));
    if(canPublish){const publicReview=resolvedReview(result.published_catalog,result.catalog,result.public_catalog);if(Boolean(publicReview.changes.length)!==result.has_public_changes)throw Error('The public comparison changed. Reload before restoring.');review.append(el('h3','','Changes to your live menu'));if(publicReview.changes.length)review.append(changeList(publicReview.changes,result.published_catalog,publicReview.visible));else review.append(el('p','muted','Your live menu already matches this version. No new publication is needed.'));appendUnpublished(review,publicReview.unpublished);const extra=el('details','draft-unpublished');extra.append(el('summary','','Changes to your draft'),changeList(changes,catalog,result.catalog));review.append(extra);}else{review.append(el('h3','','Changes if restored'),changeList(changes,catalog,result.catalog));}
    restore.disabled=!changes.length&&!result.has_public_changes;draftOnly.disabled=!changes.length;if(canPublish)review.append(draftOnly);
   }catch(error){if(token===request){review.replaceChildren(el('p','error',safeError(error)));reviewed=null;restore.disabled=true;draftOnly.disabled=true;}}
@@ -135,11 +136,11 @@ export async function openDraftHistory({drafts,guard,modal,onCommitted,notify}){
  try{
   const data=await drafts.recoveryOptions();if(!ui.d.open)return ui;if(data.version!==version||drafts.version!==version||data.sequence!==sequence)throw Error('The draft changed. Reload before reviewing.');ui.status.textContent='';
   if(!Array.isArray(data.options)||!data.options.length){ui.body.append(el('p','muted','No earlier saved draft with different contents is available.'));return ui;}
-  chooser.append(el('h3','','Choose a saved version'));const search=el('input','draft-history-search');search.type='search';search.placeholder='Search by date or event type';search.setAttribute('aria-label','Search saved versions by date or event type');chooser.append(search);const list=el('fieldset','draft-history-options'),legend=el('legend','sr-only','Choose a saved version');list.append(legend);const group='draft-history-'+crypto.randomUUID();const rows=[];
-  for(const[index,snapshot]of data.options.entries()){const label=el('label','draft-history-option'),radio=el('input');radio.type='radio';radio.name=group;radio.value=String(index);radio.dataset.sourceVersion=String(snapshot.source_version);const text=el('span'),title=recoveryLabel(snapshot),date=manilaDate(snapshot.recorded_at),kind=snapshot.snapshot_side==='before'?'State before a save':snapshot.source_action==='DRAFT_RESTORE'?'Recovered contents':'Saved contents';text.append(el('strong','',title),el('small','',kind));label.append(radio,text);radio.addEventListener('change',()=>{if(radio.checked)show(snapshot);});choices.push(radio);rows.push({label,search:`${title} ${kind} ${date}`.toLowerCase()});list.append(label);}
-  const empty=el('p','muted','No saved drafts match your search.'),resultCount=el('p','muted');resultCount.setAttribute('role','status');empty.hidden=true;chooser.append(list,empty,resultCount);
-  const clearSelection=()=>{++request;chosen=null;reviewed=null;restore.disabled=true;draftOnly.disabled=true;for(const radio of choices)radio.checked=false;review.replaceChildren(el('h3','','No draft selected'),el('p','muted','Select a saved draft to review its changes.'));};
-  search.addEventListener('input',()=>{if(attempted)return;clearSelection();const value=search.value.trim().toLowerCase();for(const row of rows)row.label.hidden=value!==''&&!row.search.includes(value);const count=rows.filter(row=>!row.label.hidden).length;empty.hidden=count!==0;resultCount.textContent=value?`${count} ${count===1?'result':'results'} · Choose a saved version to review`:'';});
+  const search=el('input','draft-history-search');search.type='search';search.placeholder='Search by date and time';search.setAttribute('aria-label','Search recovery options by date and time');chooser.append(search);const list=el('fieldset','draft-history-options'),legend=el('legend','sr-only','Choose a recovery option');list.append(legend);const group='draft-history-'+crypto.randomUUID();const rows=[];
+  for(const[index,snapshot]of data.options.entries()){const label=el('label','draft-history-option'),radio=el('input');radio.type='radio';radio.name=group;radio.value=String(index);radio.dataset.sourceVersion=String(snapshot.source_version);const text=el('span'),title='Recovery option: '+recoveryLabel(snapshot);text.append(el('strong','',title));label.append(radio,text);radio.addEventListener('change',()=>{if(radio.checked)show(snapshot);});choices.push(radio);rows.push({label,search:title.toLowerCase()});list.append(label);}
+  const empty=el('p','muted','No recovery options match your search.'),resultCount=el('p','muted');resultCount.setAttribute('role','status');empty.hidden=true;chooser.append(list,empty,resultCount);
+  const clearSelection=()=>{++request;chosen=null;reviewed=null;restore.disabled=true;draftOnly.disabled=true;for(const radio of choices)radio.checked=false;review.replaceChildren(el('h3','','No recovery option selected'));};
+  search.addEventListener('input',()=>{if(attempted)return;clearSelection();const value=search.value.trim().toLowerCase();for(const row of rows)row.label.hidden=value!==''&&!row.search.includes(value);const count=rows.filter(row=>!row.label.hidden).length;empty.hidden=count!==0;resultCount.textContent=value?`${count} ${count===1?'result':'results'}`:'';});
   layout.append(chooser,review);ui.body.append(layout,confirmPanel);clearSelection();
  }catch(error){ui.status.setAttribute('role','alert');ui.status.textContent=safeError(error);}
  return ui;

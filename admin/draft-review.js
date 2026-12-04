@@ -65,13 +65,14 @@ export function publicationReview(published, draft) {
     unpublished: {categories: draft.categories.filter(row => !ids.has(row.id)), products: draft.products.filter(row => !productIds.has(row.id))}};
 }
 
+export function dateTimeLabel(timestamp) {
+  const date = new Date(timestamp);
+  if (!Number.isFinite(date.getTime())) return 'Date unavailable';
+  const day = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',year:'numeric',timeZone:'Asia/Manila'}).format(date);
+  const time = new Intl.DateTimeFormat('en-US', {hour:'numeric',minute:'2-digit',hour12:true,timeZone:'Asia/Manila'}).format(date);
+  return day + ' — ' + time;
+}
+
 export function recoveryLabel(snapshot) {
-  const title = snapshot.snapshot_side === 'before'
-    ? 'Draft before a saved change'
-    : snapshot.source_action === 'DRAFT_RESTORE' ? 'Recovered draft changes' : 'Saved draft changes';
-  const date = new Date(snapshot.recorded_at);
-  const timestamp = Number.isFinite(date.getTime())
-    ? new Intl.DateTimeFormat('en-PH', {dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Manila'}).format(date) + ' PHT'
-    : 'Date unavailable';
-  return title + ' — ' + timestamp;
+  return dateTimeLabel(snapshot.recorded_at);
 }

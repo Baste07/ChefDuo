@@ -28,7 +28,6 @@ export function historicalChanges(row){
  }
  if(!changes.length)changes.push({label:'Menu contents',before:null,after:'No product or category differences in the recorded snapshots.'});
  if(action==='DRAFT_RESTORE'||action==='RESTORE'){
-  if(Number.isInteger(row.source_version))changes.push({label:'Restored from',before:null,after:'Draft '+row.source_version});
   changes.push({label:'Customer menu',before:null,after:'Not published by this restoration.'});
  }else if(action==='DRAFT_SAVE'||action==='DRAFT_ITEM_UNDO')changes.push({label:'Customer menu',before:null,after:action==='DRAFT_ITEM_UNDO'?'Item Undo changed this draft only; nothing was published.':'Draft changes only; this save did not publish them.'});
  return changes;

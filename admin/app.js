@@ -19,7 +19,7 @@ import {productArrangement} from './product-arrangement.js';
 import {productPhoto} from './product-photo.js';
 import {attachIdleSession,beginIdleSession} from './idle-session.js';
 import {CatalogDrafts,parseCentavos} from "./catalog-drafts.js";
-import {catalogChanges,publicationReview,manilaDate} from "./draft-review.js";
+import {catalogChanges,publicationReview,manilaDate,dateTimeLabel} from "./draft-review.js";
 import { bindImage, bindImagePreview } from "./images.js";
 import { accountOperation, readConfig, connection, allowPreview, authorize, loadCatalog, result, upload, imageURL, money, root } from "./data.js";
 import { createDashboardLoadingScreen } from "./dashboard-loading.js";
@@ -97,13 +97,18 @@ function toast(message,options) {
   return showNotification(e('div','toast',message),options);
 }
 
-function savedDraftNotice() {
-  const n = e("div","toast");
-  n.setAttribute("role","status");
-  n.append(e("strong","","Changes saved"),
-    e("p","","Saved as a draft. These changes are not live until you publish."),
-    link("Review on Dashboard",href(""),"button"));
-  showNotification(n,{duration:12000,key:'Saved as Draft '+drafts.version});
+function recordDraftSavedAt() {
+  const timestamp=new Date().toISOString();
+  try{sessionStorage.setItem('chefduo-draft-saved-at',JSON.stringify({version:drafts?.version,timestamp}));}catch{}
+  return timestamp;
+}
+function getDraftSavedAt(version=drafts?.version) {
+  try{const saved=JSON.parse(sessionStorage.getItem('chefduo-draft-saved-at')||'null');return saved?.version===version&&typeof saved.timestamp==='string'?saved.timestamp:null;}catch{return null;}
+}
+function savedDraftNotice(savedAt=getDraftSavedAt()) {
+  const n=e('div','toast','Saved: '+dateTimeLabel(savedAt||new Date().toISOString()));
+  n.setAttribute('role','status');
+  showNotification(n,{duration:12000,key:'draft-saved'});
 }
 
 function fail(error) {
@@ -164,7 +169,8 @@ async function save(table, payload, id, stamp, options) {
   catalogCache.fresh();clearDirty();
   catalog=drafts.view();
   idleSession?.saved();
-  if(!idleSession?.locked)savedDraftNotice();
+  const savedAt=recordDraftSavedAt();
+  if(!idleSession?.locked)savedDraftNotice(savedAt);
   return row;
 }
 
@@ -308,7 +314,7 @@ function changeSummary(field) {
 }
 let publicationStatusView=null,publicationFeedback=null;
 async function showDraftChanges() {
-  return openPublicationReview({drafts,guard:guardWrite,modal,onStateChange:phase=>{publicationFeedback={phase,version:drafts.version,sequence:drafts.sequence};publicationStatusView?.setOperation(phase);},onDraftChanged:async()=>{await refresh();publicationFeedback=null;await render();},onCommitted:async()=>{await refresh();publicationFeedback={phase:'success',version:drafts.version,sequence:drafts.sequence};await render();},notify:toast});
+  return openPublicationReview({drafts,guard:guardWrite,modal,getSavedAt:()=>getDraftSavedAt(drafts.version),onStateChange:phase=>{publicationFeedback={phase,version:drafts.version,sequence:drafts.sequence};publicationStatusView?.setOperation(phase);},onDraftChanged:async()=>{await refresh();publicationFeedback=null;await render();},onCommitted:async()=>{await refresh();publicationFeedback={phase:'success',version:drafts.version,sequence:drafts.sequence};await render();},notify:toast});
 }
 async function showDraftRecovery() {
   return openDraftHistory({drafts,guard:guardWrite,modal,onCommitted:async()=>{await refresh();await render();},notify:toast});
@@ -643,7 +649,7 @@ async function arrangeCategoryProducts(category){
   actions.append(submit,button('Cancel',()=>d.close()));f.append(actions);
   d.addEventListener('close',()=>arrangement.dispose(),{once:true});
   f.onsubmit=async event=>{event.preventDefault();if(submit.disabled)return;guardWrite();submit.disabled=true;arrangement.setDisabled(true);
-    try{await drafts.arrangeProducts(category.id,arrangement.ids,version);catalog=drafts.view();catalogCache.fresh();clearDirty();idleSession?.saved();d.close();await render();savedDraftNotice();}
+    try{await drafts.arrangeProducts(category.id,arrangement.ids,version);catalog=drafts.view();catalogCache.fresh();clearDirty();idleSession?.saved();d.close();await render();savedDraftNotice(recordDraftSavedAt());}
     catch(error){fail(error);submit.textContent='Not confirmed — reload before retrying';}
   };
 }
@@ -655,7 +661,7 @@ async function arrangeCategories(){
   const order=categoryArrangement({client,catalog,onChange:()=>{dirtyForms.add(f);feedback.textContent='Unsaved order changes';submit.disabled=false;}});
   actions.append(feedback,submit,button('Cancel',()=>d.close()));f.append(order.element,actions);d.addEventListener('close',()=>order.dispose(),{once:true});
   f.onsubmit=async event=>{event.preventDefault();if(submit.disabled)return;guardWrite();submit.disabled=true;order.setDisabled(true);
-    try{await drafts.arrangeCategories(order.ids,version);catalog=drafts.view();catalogCache.fresh();clearDirty();idleSession?.saved();d.close();await render();savedDraftNotice();}
+    try{await drafts.arrangeCategories(order.ids,version);catalog=drafts.view();catalogCache.fresh();clearDirty();idleSession?.saved();d.close();await render();savedDraftNotice(recordDraftSavedAt());}
     catch(error){fail(error);feedback.textContent='Order not confirmed. Reload before trying again.';submit.textContent='Not confirmed — reload before retrying';}
   };
 }
@@ -830,7 +836,7 @@ async function start() {
     shell();installNavigation();
     await render({before:async()=>{if(!['settings','admins'].includes(route))await refresh();}});
     idleSession.finishLocalRender();
-    try{if(sessionStorage.getItem("chefduo-draft-saved")){sessionStorage.removeItem("chefduo-draft-saved");savedDraftNotice();}}catch{}
+    try{if(sessionStorage.getItem("chefduo-draft-saved")){sessionStorage.removeItem("chefduo-draft-saved");savedDraftNotice(getDraftSavedAt(drafts.version));}}catch{}
   } catch (err) {
     app.replaceChildren(e("p", "error", err.message), link("Return to sign in", new URL("login/", adminURL).href));
     dashboardLoading.complete();
