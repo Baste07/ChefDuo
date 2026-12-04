@@ -241,7 +241,9 @@ function shell() {
   shell2.dataset.role=user?.adminRole||'preview';
   const brand = link("ChefDuo", href(""), "brand");
   brand.setAttribute('aria-label','ChefDuo Menu Studio');
-  brand.replaceChildren(e('span','brand-chef','Chef'),e('span','brand-duo','Duo'),e('small','','MENU STUDIO'));
+  const brandLogo=e('img','brand-logo');brandLogo.src='/assets/chefduo-logo.jpg';brandLogo.alt='';brandLogo.setAttribute('aria-hidden','true');
+  const brandCopy=e('span','brand-copy');brandCopy.append(e('span','brand-chef','Chef'),e('span','brand-duo','Duo'),e('small','','MENU STUDIO'));
+  brand.replaceChildren(brandLogo,brandCopy);
   const sidebarToggle=e('button','sidebar-toggle');sidebarToggle.type='button';
   const nav = e("nav", "nav");
   nav.setAttribute("aria-label", "Administration");

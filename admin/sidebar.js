@@ -14,7 +14,7 @@ export function isSidebarExpanded({mobile=false,mobileCollapsed=false,pinned=fal
 export function installSidebarController(shell, aside, toggle) {
   const mobileQuery = matchMedia('(max-width: 760px)');
   const hoverQuery = matchMedia('(hover: hover) and (pointer: fine)');
-  let mobileCollapsed = false, pinned = false, hovered = false, focused = false, forcedCollapsed = false, pointerActivation = false;
+  let mobileCollapsed = false, pinned = false, hovered = false, focused = false, forcedCollapsed = false, pointerActivation = false, collapseTimer;
   const toggleIcon = icon('chevrons-right', 18);
   const toggleLabel = document.createElement('span');
   toggleLabel.className = 'sidebar-toggle-label';
@@ -38,14 +38,18 @@ export function installSidebarController(shell, aside, toggle) {
   }
   function onPointerEnter(event) {
     if (event.pointerType !== 'mouse' || !hoverQuery.matches || mobileQuery.matches) return;
+    clearTimeout(collapseTimer);
     hovered = true;
     forcedCollapsed = false;
     render();
   }
   function onPointerLeave(event) {
     if (event.pointerType !== 'mouse' || !hoverQuery.matches) return;
-    hovered = false;
-    render();
+    clearTimeout(collapseTimer);
+    collapseTimer = setTimeout(() => {
+      hovered = false;
+      render();
+    }, 100);
   }
   function onFocusIn() {
     focused = true;
@@ -80,6 +84,7 @@ export function installSidebarController(shell, aside, toggle) {
     aside.removeEventListener('pointerleave', onPointerLeave);
     aside.removeEventListener('focusin', onFocusIn);
     aside.removeEventListener('focusout', onFocusOut);
+    clearTimeout(collapseTimer);
     mobileQuery.removeEventListener('change', render);
   };
 }
