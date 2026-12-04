@@ -95,11 +95,14 @@ test("completion fades only when the dashboard signals readiness", () => {
   const { loader, documentRef } = fixture();
   loader.show();
   const [screen] = documentRef.body.children;
+  assert.equal(loader.isVisible(), true);
   loader.complete();
+  assert.equal(loader.isVisible(), true);
   assert.equal(screen.classList.contains("is-leaving"), true);
   assert.equal(documentRef.body.children.length, 1);
   screen.dispatch("transitionend", { target: screen, propertyName: "opacity" });
   assert.equal(documentRef.body.children.length, 0);
+  assert.equal(loader.isVisible(), false);
 });
 
 test("reduced motion removes the screen without a fade transition", () => {
@@ -125,7 +128,7 @@ test("login starts the loader only after authorization and the dashboard waits f
 
   const dashboard = source.slice(source.indexOf("async function dashboard(main)"), source.indexOf("function categoryOf", source.indexOf("async function dashboard(main)")));
   assert.ok(dashboard.indexOf("main.append(publicationStatusView.element)") < dashboard.indexOf("await publicationStatusView.ready"));
-  assert.match(source, /if\(currentRoute===""\)dashboardLoading\.complete\(\)/);
+  assert.match(source, /if\(currentRoute===""\)\{if\(revealOverview\)revealDashboardContent\(stage\);dashboardLoading\.complete\(\);\}/);
 
   const rootHtml = await readFile(new URL("../admin/index.html", import.meta.url), "utf8");
   assert.doesNotMatch(rootHtml, /Opening Menu Studio/);

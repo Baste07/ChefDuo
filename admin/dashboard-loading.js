@@ -105,5 +105,7 @@ export function createDashboardLoadingScreen({
     removeScreen();
   };
 
-  return { begin, resume, show, complete, dismiss, clearPending };
+  const isVisible = () => Boolean(screen?.isConnected);
+
+  return { begin, resume, show, complete, dismiss, clearPending, isVisible };
 }

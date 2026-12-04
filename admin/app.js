@@ -23,6 +23,7 @@ import {catalogChanges,publicationReview,recoveryLabel,manilaDate} from "./draft
 import { bindImage, bindImagePreview } from "./images.js";
 import { accountOperation, readConfig, connection, allowPreview, authorize, loadCatalog, result, upload, imageURL, money, root } from "./data.js";
 import { createDashboardLoadingScreen } from "./dashboard-loading.js";
+import { revealDashboardContent } from "./dashboard-reveal.js";
 const inviteParams = new URLSearchParams(location.hash.slice(1));
 const invitationToken = inviteParams.get("token_hash");
 if (invitationToken) history.replaceState(null, "", location.pathname + location.search);
@@ -754,7 +755,7 @@ async function render({before,valid=()=>true}={}) {
     stage.replaceChildren(e('section','page-error'));
     stage.firstChild.append(e('h1','','This page could not be loaded'),e('p','error',error.message),button('Try again',()=>render({before:async()=>{await ensureAccess(true);await refresh();}})));
   }finally{
-    if(ticket===renderSequence&&valid()&&!idleSession?.locked){main.replaceChildren(stage);main.inert=false;main.removeAttribute('aria-busy');updateNav();if(before){const h=main.querySelector('h1');if(h){h.tabIndex=-1;h.focus({preventScroll:true});}}if(currentRoute==="")dashboardLoading.complete();}
+    if(ticket===renderSequence&&valid()&&!idleSession?.locked){const revealOverview=currentRoute===""&&dashboardLoading.isVisible();main.replaceChildren(stage);main.inert=false;main.removeAttribute('aria-busy');updateNav();if(before){const h=main.querySelector('h1');if(h){h.tabIndex=-1;h.focus({preventScroll:true});}}if(currentRoute===""){if(revealOverview)revealDashboardContent(stage);dashboardLoading.complete();}}
   }
 }
 function installNavigation(){
