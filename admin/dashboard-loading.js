@@ -26,6 +26,8 @@ export function createDashboardLoadingScreen({
   const ensureScreen = () => {
     if (screen?.isConnected) return screen;
     if (!documentRef?.body) return null;
+    screen = documentRef.querySelector?.(".dashboard-loading") ?? null;
+    if (screen) return screen;
 
     screen = documentRef.createElement("div");
     screen.className = "dashboard-loading";

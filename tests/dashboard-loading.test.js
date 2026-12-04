@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
 import { createDashboardLoadingScreen, DASHBOARD_LOADING_FLAG } from "../admin/dashboard-loading.js";
 
 class FakeElement {
@@ -30,7 +31,11 @@ class FakeElement {
 }
 
 function fixture({ reducedMotion = false } = {}) {
-  const documentRef = { createElement: name => new FakeElement(name), body: new FakeElement("body") };
+  const documentRef = {
+    createElement: name => new FakeElement(name),
+    body: new FakeElement("body"),
+    querySelector: selector => selector === ".dashboard-loading" ? documentRef.body.children.find(child => child.className === "dashboard-loading") ?? null : null
+  };
   const values = new Map();
   const storageRef = {
     getItem: key => values.get(key) ?? null,
@@ -38,7 +43,7 @@ function fixture({ reducedMotion = false } = {}) {
     removeItem: key => values.delete(key)
   };
   const loader = createDashboardLoadingScreen({ documentRef, storageRef, prefersReducedMotion: () => reducedMotion });
-  return { loader, documentRef, values };
+  return { loader, documentRef, values, storageRef };
 }
 
 test("begin records a one-use redirect marker and builds the existing chili plus three dots", () => {
@@ -63,6 +68,27 @@ test("resume consumes the marker and continues the same loading screen after nav
   assert.equal(values.has(DASHBOARD_LOADING_FLAG), false);
   assert.equal(documentRef.body.children.length, 1);
   assert.equal(loader.resume(), false);
+});
+
+test("early dashboard bootstrap reveals the chili only for a successful-login handoff and the app adopts it", async () => {
+  const bootstrap = await readFile(new URL("../admin/dashboard-loading-bootstrap.js", import.meta.url), "utf8");
+  const { loader, documentRef, values, storageRef } = fixture();
+  values.set(DASHBOARD_LOADING_FLAG, "1");
+  runInNewContext(bootstrap, { document: documentRef, sessionStorage: storageRef });
+  assert.equal(documentRef.body.children.length, 1);
+  const earlyScreen = documentRef.body.children[0];
+  assert.equal(earlyScreen.className, "dashboard-loading");
+  assert.equal(earlyScreen.children[0].children[0].src, "/assets/login-ingredients/chili.webp");
+  assert.equal(loader.resume(), true);
+  assert.equal(documentRef.body.children.length, 1);
+  assert.equal(documentRef.body.children[0], earlyScreen);
+});
+
+test("early dashboard bootstrap leaves ordinary and failed-login page loads clear", async () => {
+  const bootstrap = await readFile(new URL("../admin/dashboard-loading-bootstrap.js", import.meta.url), "utf8");
+  const { documentRef, storageRef } = fixture();
+  runInNewContext(bootstrap, { document: documentRef, sessionStorage: storageRef });
+  assert.equal(documentRef.body.children.length, 0);
 });
 
 test("completion fades only when the dashboard signals readiness", () => {
@@ -100,4 +126,10 @@ test("login starts the loader only after authorization and the dashboard waits f
   const dashboard = source.slice(source.indexOf("async function dashboard(main)"), source.indexOf("function categoryOf", source.indexOf("async function dashboard(main)")));
   assert.ok(dashboard.indexOf("main.append(publicationStatusView.element)") < dashboard.indexOf("await publicationStatusView.ready"));
   assert.match(source, /if\(currentRoute===""\)dashboardLoading\.complete\(\)/);
+
+  const rootHtml = await readFile(new URL("../admin/index.html", import.meta.url), "utf8");
+  assert.doesNotMatch(rootHtml, /Opening Menu Studio/);
+  assert.ok(rootHtml.indexOf("dashboard-loading-bootstrap.js") < rootHtml.indexOf("../assets/app.js"));
+  const buildWrapper = await readFile(new URL("../tools/build-admin.mjs", import.meta.url), "utf8");
+  assert.match(buildWrapper, /cp\('admin\/dashboard-loading-bootstrap\.js',dir\+'\/assets\/dashboard-loading-bootstrap\.js'\)/);
 });
