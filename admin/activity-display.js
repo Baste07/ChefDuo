@@ -1,4 +1,5 @@
 import {historicalChanges} from './activity-changes.js';
+import {dateTimeLabel} from './draft-review.js';
 export function readableTime(value,{dateOnly=false}={}){
   if(!value)return 'Date unavailable';const date=new Date(value);if(!Number.isFinite(date.getTime()))return 'Date unavailable';
   const day=new Intl.DateTimeFormat('en-US',{month:'long',day:'numeric',year:'numeric',timeZone:'Asia/Manila'}).format(date);
@@ -8,7 +9,7 @@ const role=value=>value==='owner'?'Super Admin':value==='admin'?'Admin':'account
 export function describeActivity(row,options={}){
   const action=String(row.action||'').toUpperCase(),entity=String(row.entity_type||'').split('.').pop(),before=row.before_value||{},after=row.after_value||{};
   if(action==='DRAFT_ITEM_UNDO')return {title:'Item changes undone',summary:'Pending customer-visible changes for one item were undone in the draft. Nothing was published.',tone:'draft'};
-  if(action==='DRAFT_SAVE'){const version=Number.isInteger(row.version)?row.version:Number.isInteger(after.version)?after.version:null;return {title:'Menu draft saved',summary:(row.actor_id&&row.actor_id===options.viewer?.id?'You saved changes to the menu':'Changes were saved to the menu')+(version!==null?' as Draft '+version:'')+'. Saving a draft does not publish it to customers.',tone:'draft'};}
+  if(action==='DRAFT_SAVE')return {title:'Saved: '+dateTimeLabel(row.occurred_at),summary:'',tone:'draft'};
   if(['DRAFT_RESTORE','RESTORE'].includes(action))return {title:'Restored a previous draft',summary:'A previous draft was restored for review. This did not publish the menu.',tone:'draft'};
   if(action==='PUBLISH')return {title:'Menu update published',summary:'The published menu was updated. This event records a publication.',tone:'published'};
   if(['RESTORE_PUBLISH','DRAFT_RESTORE_PUBLISH'].includes(action))return {title:'Draft restored and published',summary:'This event records a draft restoration and publication.',tone:'published'};
@@ -50,20 +51,16 @@ export function activityChanges(row){
     const list=d.status==='available'&&Array.isArray(d.changes)?d.changes.slice(0,201).map(x=>({label:safe(x.label)||'Change',before:safe(x.before),after:safe(x.after)})):[{label:'Change details',before:null,after:'Detailed changes are unavailable for this older activity.'}];
     if(!list.length)list.push({label:'Menu contents',before:null,after:'No product or category differences in the recorded snapshots.'});
     if(d.truncated)list.push({label:'Additional changes',before:null,after:'This event contains more changes than can be shown here.'});
-    if(row.action==='DRAFT_RESTORE')list.push({label:'Restored source draft',before:null,after:'The source draft number was not recorded.'});
     if(d.effect==='published')list.push({label:'Customer menu',before:null,after:'Published by this event.'});
     if(d.effect==='draft_only')list.push({label:'Customer menu',before:null,after:'Draft changes only; this event did not publish them.'});
     return list;
   }
   const historical=historicalChanges(row);if(historical)return historical;
-  if(['DRAFT_SAVE','DRAFT_RESTORE','RESTORE'].includes(String(row.action||'').toUpperCase()))return [{label:'Change details',before:null,after:'Detailed changes are unavailable for this older activity.'},{label:'Customer menu',before:null,after:'This draft operation did not publish the menu.'},...(Number.isInteger(row.version)?[{label:'Saved draft',before:null,after:'Draft '+row.version}]:[])];
+  if(['DRAFT_SAVE','DRAFT_RESTORE','RESTORE'].includes(String(row.action||'').toUpperCase()))return [{label:'Change details',before:null,after:'Detailed changes are unavailable for this older activity.'},{label:'Customer menu',before:null,after:'This draft operation did not publish the menu.'}];
   const before=row.before_value&&typeof row.before_value==='object'?row.before_value:{},after=row.after_value&&typeof row.after_value==='object'?row.after_value:{};
   const changes=[],add=(label,from,to)=>changes.push({label,before:from,after:to});
-  if(row.action==='DRAFT_SAVE'&&Number.isInteger(row.before_version)&&Number.isInteger(row.after_version))add('Draft', 'Previous draft: '+row.before_version,'New draft: '+row.after_version);
   const text=value=>typeof value==='string'?value.slice(0,180):value===null?'None':String(value);
   const status=value=>({active:'Active',disabled:'Disabled',revoked:'Access removed',invited:'Invited',hidden:'Hidden',published:'Published',archived:'Archived',sent:'Email requested',accepted:'Accepted',failed:'Needs attention',provisioning:'Preparing'})[value]||'Updated status';
-  for(const [key,label] of [['version','Draft version'],['draft_version','Draft version'],['sequence','Published revision']])if(Object.hasOwn(before,key)&&Object.hasOwn(after,key)&&before[key]!==after[key])add(label,text(before[key]),text(after[key]));
-  if(!changes.length&&row.action==='DRAFT_SAVE'&&Number.isInteger(row.version))add('Saved as',null,'Draft '+row.version);
   const catalog=value=>{for(const candidate of [value,value.catalog,value.payload])if(candidate&&Array.isArray(candidate.products)&&Array.isArray(candidate.categories))return candidate;return null;};
   const oldCatalog=catalog(before),newCatalog=catalog(after);
   if(oldCatalog&&newCatalog){
@@ -97,9 +94,9 @@ export function activityChanges(row){
 export function activityEntry(row,options={}){
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text!==undefined)n.textContent=text;return n;};
   const description=describeActivity(row,options),entry=el('article','activity-entry activity-card');entry.dataset.tone=description.tone;
-  const title=el('h3','activity-title',description.title),summary=el('p','activity-summary',description.summary),meta=el('div','activity-meta');
+  const title=el('h3','activity-title',description.title),summary=el('p','activity-summary',description.summary),meta=el('div','activity-meta');if(!description.summary)summary.hidden=true;
   const time=el('time','',readableTime(row.occurred_at));if(row.occurred_at&&Number.isFinite(new Date(row.occurred_at).getTime()))time.dateTime=new Date(row.occurred_at).toISOString();time.title='Philippine time (Asia/Manila)';
-  const who=el('span','activity-actor'),when=el('span');who.append(el('span','activity-meta-label','Who'),document.createTextNode(actorName(row,options)));when.append(el('span','activity-meta-label','When'),time);meta.append(who,when);
+  const who=el('span','activity-actor'),when=el('span');who.append(el('span','activity-meta-label','Who'),document.createTextNode(actorName(row,options)));when.append(el('span','activity-meta-label','When'),time);meta.append(who);if(!String(description.title).startsWith('Saved: '))meta.append(when);
   const toggle=el('button','activity-expand'),toggleText=el('span','','Show details'),icon=el('span','activity-expand-icon','+');toggle.type='button';icon.setAttribute('aria-hidden','true');toggle.append(toggleText,icon);
   const panel=el('div','activity-change-panel');panel.id='activity-'+crypto.randomUUID();panel.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',panel.id);
   const list=el('dl','activity-change-list');for(const change of activityChanges(row)){const item=el('div','activity-change-item'),value=el('dd');
