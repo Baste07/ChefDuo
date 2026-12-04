@@ -1,4 +1,4 @@
-const routes=new Set(['','products','products/new','categories','promotions','audit-logs','settings','admins']);
+const routes=new Set(['','products','products/new','categories','categories/new','promotions','audit-logs','settings','admins']);
 export function adminRoute(url,base){
   if(url.origin!==base.origin||!url.pathname.startsWith(base.pathname)||url.hash)return null;
   const route=url.pathname.slice(base.pathname.length).replace(/\/$/,'').replace(/\/index\.html$/,'').replace(/^index\.html$/,'');

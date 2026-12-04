@@ -17,7 +17,6 @@ import {createNavigation,adminRoute,singleFlightCache} from './navigation.js';
 import {productArrangement} from './product-arrangement.js';
 import {productPhoto} from './product-photo.js';
 import {attachIdleSession,beginIdleSession} from './idle-session.js';
-import {imageControls} from './image-upload.js';
 import {CatalogDrafts,parseCentavos} from "./catalog-drafts.js";
 import {catalogChanges,publicationReview,recoveryLabel,manilaDate} from "./draft-review.js";
 import { bindImage, bindImagePreview } from "./images.js";
@@ -61,7 +60,7 @@ function updateNav(){
     const shellNode=app.querySelector('.shell');if(shellNode)shellNode.dataset.role=user?.adminRole||'preview';
     const pill=app.querySelector('.topbar .pill');if(pill)pill.textContent=preview?'Design preview':user?.adminRole==='owner'?'Owner / Super Admin':'Admin';
   }
-  for(const a of app.querySelectorAll('.nav a')){const target=adminRoute(new URL(a.href),adminURL);const symbol=({'':'layout-dashboard',products:'package',categories:'tags',promotions:'tags','audit-logs':'history',settings:'user-round',admins:'users-round'})[target];if(symbol)addIcon(a,symbol);const active=target===route||target==='products'&&route.startsWith('products/');a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}updateNavIndicator(nav);}
+  for(const a of app.querySelectorAll('.nav a')){const target=adminRoute(new URL(a.href),adminURL);const symbol=({'':'layout-dashboard',products:'package',categories:'tags',promotions:'tags','audit-logs':'history',settings:'user-round',admins:'users-round'})[target];if(symbol)addIcon(a,symbol);const active=target===route||target==='products'&&route.startsWith('products/')||target==='categories'&&route.startsWith('categories/');a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}updateNavIndicator(nav);}
 async function navigate(href,options){if(navigation)return navigation.go(href,options);location.href=href;}
 
 const e = (tag, cls, text) => {
@@ -560,62 +559,63 @@ function categorySlug(name, id) {
   return stem+'-'+id.replaceAll('-','');
 }
 
-async function categoryForm(item) {
+async function categoryForm(main) {
   guardWrite();
   if(!drafts?.categoryEditing)throw Error('Category editing is disabled.');
-  const categoryVersion=drafts.version;
-  const { d, f } = modal(item ? "Edit category" : "New category");d.classList.add('category-editor-dialog');
-  const name = field("Category name", "text", item?.name || "", true), description = field("Description", "textarea", item?.description || ""), state = selectField("Visibility", [["published", "Published"], ["hidden", "Hidden"], ["archived", "Archived"]], item?.status || "published"), image = field("Category photograph (max 5 MiB / 6 megapixels)", "file");
-  image.input.accept = "image/jpeg,image/png,image/webp";
-  image.input.disabled = !imageEditing;
-  if(!imageEditing)image.label.append(e('small','help','Image uploads and replacements are disabled.'));
-  const previewImg=e('img','image-preview');previewImg.hidden=!item;if(item)bindImage(previewImg,client,item);
-  if(item)bindImagePreview(previewImg, client, item, item.name);
-  const categoryImageId=item?.id||crypto.randomUUID();
-  const validateCategoryName=categoryNameField(name.input,catalog.categories,categoryImageId);
-  const imageControl=await imageControls({client,drafts,input:image.input,preview:previewImg,item,catalog,product:true,category:true,uploadScope:()=>({kind:'category',product:categoryImageId,operation:item?'replace':'create',version:drafts.version})});
-  const photoLayout=e('div','wide category-photo-layout');
-  photoLayout.append(previewImg,imageControl.element);
-
-  const orderSection=e('fieldset','category-order-section');orderSection.append(e('legend','','Category Arrangement'));
-  const categoryOrder=categoryArrangement({client,catalog,edited:{...item,id:categoryImageId,name:name.input.value||'New category',status:state.input.value,_unsaved:!item},onChange:()=>{dirtyForms.add(f);}});
+  const id=new URLSearchParams(location.search).get('id');
+  const item=id?catalog.categories.find(category=>category.id===id):null;
+  if(id&&!item)throw Error('Category not found.');
+  const categoryVersion=drafts.version,categoryImageId=item?.id||crypto.randomUUID();
+  const title=item?'Edit category':'Add a category';
+  heading(main,title,'Organize your menu. Set a name, visibility and optional category photo.',link('← Categories',href('categories')));
+  const form=e('form','panel form-grid product-editor category-editor-page');
+  const dirtyNote=e('p','editor-state wide','Changes are not saved yet.');dirtyNote.setAttribute('role','status');
+  let dirty=false,saving=false,photoCanSave=true,submit,imageControl,categoryOrder;
+  const leaveWarning=event=>{if(dirty&&!idleSession?.locked){event.preventDefault();event.returnValue='';}};
+  const markDirty=()=>{dirty=true;pageDirty=true;dirtyNote.textContent='Unsaved changes';};
+  window.addEventListener('beforeunload',leaveWarning);
+  pageCleanup.push(()=>{window.removeEventListener('beforeunload',leaveWarning);imageControl?.dispose();categoryOrder?.dispose();});
+  form.addEventListener('input',markDirty);form.addEventListener('change',markDirty);
+  const name=field('Category name','text',item?.name||'',true);name.input.maxLength=160;
+  const description=field('Description','textarea',item?.description||'');description.input.maxLength=2000;description.label.classList.add('wide');
+  const state=selectField('Visibility',[['published','Published'],['hidden','Hidden — draft'],['archived','Archived']],item?.status||'published');
+  const photo=field('Category photograph','file');photo.input.accept='image/jpeg,image/png,image/webp';photo.input.disabled=!imageEditing;photo.label.classList.add('wide');
+  const previewImg=e('img','image-preview');previewImg.alt='Category photo preview';previewImg.hidden=true;
+  const updateSave=()=>{imageControl?.setSaving(saving);categoryOrder?.setDisabled(saving||preview||drafts?.editingEnabled===false);if(submit)submit.disabled=saving||!photoCanSave||preview||!drafts||drafts.editingEnabled===false;};
+  imageControl=productPhoto({client,drafts,editable:imageEditing&&!preview&&drafts?.editingEnabled!==false,beforeUpload:guardSession,input:photo.input,preview:previewImg,item,subject:'category',uploadScope:()=>({kind:'category',product:categoryImageId,operation:item?'replace':'create',version:drafts.version}),onState:s=>{photoCanSave=s.canSave;updateSave();},onChange:markDirty});
+  const section=(title,subtitle)=>{const set=e('fieldset','product-section');set.append(e('legend','',title),e('p','section-description wide',subtitle));return set;};
+  const basic=section('Basic Information','Give your category a clear name and a short description.');
+  basic.append(name.label,description.label,state.label);
+  if(!imageEditing)basic.append(e('p','help wide',item?'Category photos are locked in this release. The current photo will be kept.':'Category photo uploads are locked in this release. A default photo will be used.'));
+  const photoSection=section('Category Photo','Optional. Add a category photograph to help customers recognize this section.');
+  photoSection.append(imageControl.element);
+  const orderSection=section('Category Arrangement','Choose where this category appears in your menu. Hidden categories remain in the arrangement.');
+  categoryOrder=categoryArrangement({client,catalog,edited:{...item,id:categoryImageId,name:name.input.value||'New category',status:state.input.value,_unsaved:!item},onChange:markDirty});
   orderSection.append(categoryOrder.element);
   name.input.addEventListener('input',()=>categoryOrder.updateEdited({name:name.input.value||'New category'}));
   state.input.addEventListener('change',()=>categoryOrder.updateEdited({status:state.input.value}));
-  d.addEventListener('close',()=>categoryOrder.dispose(),{once:true});
-  f.append(name.label,description.label,state.label,image.label,photoLayout,orderSection);
-  const actions = e("div", "actions category-modal-actions");
-  const submit = e("button", "primary", "Save category");
-  submit.type = "submit";
-  submit.disabled = preview || !drafts;
-  actions.append(submit, button("Cancel", () => d.close()));
-  if(item&&!preview)actions.append(button('Delete',()=>new Promise(resolve=>{d.addEventListener('close',async()=>{try{await remove('menu_categories',item);}catch(error){fail(error);}resolve();},{once:true});d.close();}),'danger'));
-  f.append(actions);
-  f.onsubmit = async (ev) => {
-    ev.preventDefault();
-    if(submit.disabled)return;
-    submit.disabled=true;submit.textContent='Saving…';submit.setAttribute('aria-busy','true');categoryOrder.setDisabled(true);
-    const pendingOrder=categoryOrder.ids;
-    let uploaded;
-    try {
+  form.append(basic,orderSection,photoSection,dirtyNote);
+  const actions=e('div','actions wide editor-actions');submit=e('button','primary',preview?'Saving unavailable in preview':'Save category');submit.type='submit';
+  updateSave();actions.append(submit,link('Cancel',href('categories')));
+  if(item&&!preview)actions.append(button('Delete',()=>remove('menu_categories',item),'danger'));
+  form.append(actions);main.append(form);
+  if(drafts?.editingEnabled===false){for(const control of form.querySelectorAll('input,textarea,select,button'))control.disabled=true;form.prepend(e('p','notice','Published catalog view. Editing is disabled.'));}
+  name.input.setCustomValidity('');const checkName=categoryNameField(name.input,catalog.categories,categoryImageId);
+  form.onsubmit=async event=>{
+    event.preventDefault();if(submit.disabled)return;saving=true;updateSave();
+    try{
       guardWrite();
-      const payload = { name: name.input.value.trim(), description: description.input.value.trim(), status: state.input.value };
-      if(!validateCategoryName()){name.input.focus();return;}
-      if (!item) {payload.slug = categorySlug(payload.name,categoryImageId);payload.id=categoryImageId;}
-      uploaded = await imageControl.selectedURL();
-      if(uploaded){payload.image_path=null;payload.image_url=uploaded;}
-      if(!imageControl.element.isConnected)throw new DOMException('Save cancelled.', 'AbortError');
-      await save("menu_categories", payload, item?.id, item?.updated_at,{categoryArrangement:pendingOrder,expectedVersion:categoryVersion});
-      // Immutable images and previous revisions are retained; never delete on replacement.
-      d.close();
-      await render();
-      toast('Category saved.');
-    } catch (err) {
-      // A verified orphan upload is retained for later authorized, reference-aware GC.
-      fail(err);
-    } finally {
-      submit.disabled = false;submit.textContent='Save category';submit.removeAttribute('aria-busy');categoryOrder.setDisabled(false);
-    }
+      const payload={name:name.input.value.trim(),description:description.input.value.trim(),status:state.input.value};
+      if(!checkName()){name.input.focus();return;}
+      if(!item){payload.slug=categorySlug(payload.name,categoryImageId);payload.id=categoryImageId;}
+      const uploaded=await imageControl.selectedURL();if(uploaded){payload.image_path=null;payload.image_url=uploaded;}
+      if(!imageControl.element.isConnected)throw new DOMException('Save cancelled.','AbortError');
+      await save('menu_categories',payload,item?.id,item?.updated_at,{categoryArrangement:categoryOrder.ids,expectedVersion:categoryVersion});
+      dirty=false;window.removeEventListener('beforeunload',leaveWarning);
+      try{sessionStorage.setItem('chefduo-draft-saved',String(drafts.version));}catch{}
+      await navigate(href('categories'));
+    }catch(error){fail(error);}
+    finally{saving=false;updateSave();}
   };
 }
 async function arrangeCategoryProducts(category){
@@ -645,7 +645,7 @@ async function arrangeCategories(){
 }
 async function categories(main) {
   const categoryActions=e('div','category-page-actions');
-  if(drafts?.categoryEditing&&!preview){categoryActions.append(button('+ Add category',()=>categoryForm(),'primary'));categoryActions.append(button('Arrange Categories',arrangeCategories));}
+  if(drafts?.categoryEditing&&!preview){categoryActions.append(link('+ Add category',href('categories/new'),'button primary'));categoryActions.append(button('Arrange Categories',arrangeCategories));}
   else categoryActions.append(e('p','notice','Category changes remain disabled.'));
   heading(main,'Categories','Organize your menu. Keep familiar links working.',categoryActions);
   const filterBar=e('div','toolbar category-filter-toolbar');
@@ -665,7 +665,7 @@ async function categories(main) {
       img.alt = item.name;
       const body = e("div", "body");
       body.append(e("h2", "", item.name), status(item.status), e("p", "subtle", `${catalog.products.filter((p) => (p.category_id || p.category_slug) === (item.id || item.slug)).length} products \xB7 Order ${item.sort_order}`));
-      if (drafts?.categoryEditing) body.append(button("Edit category", () => categoryForm(item)));
+      if(drafts?.categoryEditing)body.append(link('Edit category',href('categories/new')+(preview?'&':'?')+'id='+encodeURIComponent(item.id),'button'));
       if(drafts?.editingEnabled&&!preview)body.append(button("Arrange products",()=>arrangeCategoryProducts(item)));
       card.append(img, body);
       grid.append(card);
@@ -729,6 +729,7 @@ async function render({before,valid=()=>true}={}) {
     else if(currentRoute==='products')await products(stage);
     else if(currentRoute==='products/new')await editProduct(stage);
     else if(currentRoute==='categories')await categories(stage);
+    else if(currentRoute==='categories/new')await categoryForm(stage);
     else if(currentRoute==='promotions')pageCleanup.push(promotionsPage(stage,{drafts,onDirty:value=>{pageDirty=value;},onSaved:async()=>{await refresh();await render();},bindPhoto:(img,row)=>bindImage(img,client,row),guard:guardSession,notify:toast}));
     else if(currentRoute==='audit-logs')await audit(stage);
     else if(currentRoute==='settings')await settings(stage);
@@ -746,7 +747,7 @@ function installNavigation(){
     canLeave:()=>!hasUnsaved()||decision({title:'Discard unsaved changes?',message:'Your unsaved changes on this page will be discarded.'}),
     onNavigate:async(url,isCurrent)=>{
       cleanupPage();route=adminRoute(url,adminURL);updateNav();
-      await render({valid:isCurrent,before:async()=>{await ensureAccess(route==='admins');if(!isCurrent())return;if(!['settings','admins'].includes(route))await catalogCache.read(route==='products/new');}});
+      await render({valid:isCurrent,before:async()=>{await ensureAccess(route==='admins');if(!isCurrent())return;if(!['settings','admins'].includes(route))await catalogCache.read(route==='products/new'||route==='categories/new');}});
     }});
   const dirty=event=>{const form=event.target.closest?.('form');if(form&&!form.closest('.login'))dirtyForms.add(form);};
   document.addEventListener('input',dirty);document.addEventListener('change',dirty);

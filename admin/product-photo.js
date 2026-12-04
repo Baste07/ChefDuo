@@ -4,17 +4,17 @@ import {createQuarantineUploader} from './quarantine.js';
 import {privateImage,privatePreview} from './private-images.js';
 import {createPhotoState} from './photo-state.js';
 
-export function productPhoto({client,drafts,input,preview,item,uploadScope,editable=true,beforeUpload=()=>{},onState=()=>{},onChange=()=>{}}){
+export function productPhoto({client,drafts,input,preview,item,uploadScope,editable=true,beforeUpload=()=>{},onState=()=>{},onChange=()=>{},subject='product'}){
   const allowed=editable&&drafts?.imageEditing;
   const el=(tag,cls,text)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n;};
   const root=el('div','photo-uploader'),drop=el('div','photo-drop'),empty=el('div','photo-empty');
-  empty.append(el('strong','','Add a product photo'),el('span','','Drag a photo here or choose one below'));
-  preview.alt='Product photo preview';preview.hidden=true;
+  empty.append(el('strong',`Add a ${subject} photo`),el('span','','Drag a photo here or choose one below'));
+  preview.alt=`${subject[0].toUpperCase()+subject.slice(1)} photo preview`;preview.hidden=true;
   drop.append(preview,empty);
-  const controls=el('div','photo-controls'),choose=el('button','','Choose photo'),remove=el('button','','Remove photo'),discard=el('button','','Discard selection'),retry=el('button','','Try preview again'),reload=el('button','','Reload product');
+  const controls=el('div','photo-controls'),choose=el('button','','Choose photo'),remove=el('button','','Remove photo'),discard=el('button','','Discard selection'),retry=el('button','','Try preview again'),reload=el('button','',`Reload ${subject}`);
   for(const b of [choose,remove,discard,retry,reload])b.type='button';
   choose.classList.add('photo-choose');
-  input.className='photo-file';input.setAttribute('aria-label','Choose a product photo');input.tabIndex=-1;
+  input.className='photo-file';input.setAttribute('aria-label',`Choose a ${subject} photo`);input.tabIndex=-1;
   const help=el('p','help','JPG, PNG or WebP · Up to 5 MiB · Up to 6 megapixels');
   const status=el('p','photo-status');status.setAttribute('role','status');status.setAttribute('aria-live','polite');status.setAttribute('aria-atomic','true');
   const progress=el('progress');progress.max=100;progress.setAttribute('aria-label','Photo upload progress');progress.hidden=true;
@@ -33,7 +33,7 @@ export function productPhoto({client,drafts,input,preview,item,uploadScope,edita
     }catch{if(!disposed&&token===readSerial){status.textContent='Saved photo preview unavailable. The saved photo will be kept.';}}
   }
   const uploader=createQuarantineUploader();
-  const state=createPhotoState({validate:validateImage,
+  const state=createPhotoState({validate:validateImage,subject,
     upload:(file,options)=>{beforeUpload();return drafts.upload(file,{...uploadScope(),...options,uploader});},
     preview:async(url,signal)=>{
       const blob=await privatePreview(client,url,AbortSignal.any([signal,AbortSignal.timeout(20000)]));
@@ -55,9 +55,9 @@ export function productPhoto({client,drafts,input,preview,item,uploadScope,edita
     }});
   async function select(file){if(frozen||!file||view?.busy||view?.phase==='uncertain'||!allowed)return;releaseExisting();onChange();await state.select(file);input.value='';}
   choose.onclick=()=>input.click();input.onchange=()=>{select(input.files?.[0]);};
-  remove.onclick=()=>{releaseExisting();if(state.remove()){onChange();empty.firstChild.textContent='No product photo';}};
+  remove.onclick=()=>{releaseExisting();if(state.remove()){onChange();empty.firstChild.textContent=`No ${subject} photo`;}};
   discard.onclick=()=>{if(!frozen&&state.discard()){showExisting();}};retry.onclick=()=>{if(!frozen)state.retryPreview();};
-  reload.onclick=async()=>{if(await decision({title:'Reload product?',message:'Unsaved changes will be lost.',confirm:'Reload product',cancel:'Keep editing'}))location.reload();};
+  reload.onclick=async()=>{if(await decision({title:`Reload ${subject}?`,message:'Unsaved changes will be lost.',confirm:`Reload ${subject}`,cancel:'Keep editing'}))location.reload();};
   drop.addEventListener('dragover',event=>{event.preventDefault();if(!view?.busy&&view?.phase!=='uncertain')drop.classList.add('is-dragging');});
   drop.addEventListener('dragleave',()=>drop.classList.remove('is-dragging'));
   drop.addEventListener('drop',event=>{event.preventDefault();drop.classList.remove('is-dragging');if(event.dataTransfer?.files.length!==1){status.textContent='Choose one photo at a time.';return;}select(event.dataTransfer.files[0]);});

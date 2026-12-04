@@ -8,7 +8,7 @@ export async function buildAdmin(dir,config){
  validateServiceConfig(config,'https://chefduo-auth-preflight.pages.dev/');
  await mkdir(dir,{recursive:true});
  await build({entryPoints:['admin/app.js'],bundle:true,format:'esm',outfile:dir+'/assets/app.js',minify:true});
- for(const route of ['','login','products','products/new','categories','audit-logs','settings','admins','accept','recover','promotions']){
+ for(const route of ['','login','products','products/new','categories','categories/new','audit-logs','settings','admins','accept','recover','promotions']){
   await mkdir(dir+'/admin/'+route,{recursive:true});await cp('admin/'+route+'/index.html',dir+'/admin/'+route+'/index.html');
  }
  await cp('admin/admin.css',dir+'/admin/admin.css');

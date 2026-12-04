@@ -1,5 +1,5 @@
-// Form-local photo state; upload completion never saves the product.
-export function createPhotoState({validate,upload,preview,change=()=>{},release=()=>{}}) {
+// Form-local photo state; upload completion never saves the record.
+export function createPhotoState({validate,upload,preview,change=()=>{},release=()=>{},subject='product'}) {
   let state={phase:'ready',value:null,confirmed:null,blob:null,message:''}, serial=0,disposed=false,controller;
   const busy=()=>['validating','uploading','processing','previewing'].includes(state.phase);
   const emit=()=>{if(!disposed)change({...state,busy:busy(),canSave:state.phase==='ready'});};
@@ -28,19 +28,19 @@ export function createPhotoState({validate,upload,preview,change=()=>{},release=
         if(disposed||token!==serial)return false;
         state.confirmed=url;state.phase='previewing';state.message='Preparing preview…';emit();
         if(!await show(url,token))return false;
-        state.value=url;state.phase='ready';state.message='Photo ready. Save product to keep your changes.';emit();return true;
+        state.value=url;state.phase='ready';state.message=`Photo ready. Save ${subject} to keep your changes.`;emit();return true;
       }catch(error){
         if(disposed||token!==serial)return false;
         const uncertain=error.uncertain||(submitted&&!state.confirmed);
         state.value=null;state.phase=uncertain?'uncertain':'error';
-        state.message=uncertain?'Upload not confirmed. Reload the product before trying again.':state.confirmed?'Photo uploaded, but the preview could not load. Try the preview again or discard this selection.':error.message||'Choose a valid JPG, PNG or WebP photo.';
+        state.message=uncertain?`Upload not confirmed. Reload the ${subject} before trying again.`:state.confirmed?'Photo uploaded, but the preview could not load. Try the preview again or discard this selection.':error.message||'Choose a valid JPG, PNG or WebP photo.';
         emit();return false;
       }
     },
     async retryPreview(){
       if(disposed||busy()||state.phase!=='error'||!state.confirmed)return false;
       const token=++serial;controller=new AbortController();state.phase='previewing';state.message='Preparing preview…';emit();
-      try{if(!await show(state.confirmed,token))return false;state.value=state.confirmed;state.phase='ready';state.message='Photo ready. Save product to keep your changes.';emit();return true;}
+      try{if(!await show(state.confirmed,token))return false;state.value=state.confirmed;state.phase='ready';state.message=`Photo ready. Save ${subject} to keep your changes.`;emit();return true;}
       catch{if(!disposed&&token===serial){state.phase='error';state.message='Preview unavailable. Try the preview again or discard this selection.';emit();}return false;}
     },
     discard(){
@@ -49,7 +49,7 @@ export function createPhotoState({validate,upload,preview,change=()=>{},release=
     },
     remove(){
       if(disposed||busy()||state.phase==='uncertain')return false;
-      ++serial;controller?.abort();clearBlob();state={phase:'ready',value:'/assets/product-placeholder.png',confirmed:null,blob:null,message:'Photo removed. Save product to keep your changes.'};emit();return true;
+      ++serial;controller?.abort();clearBlob();state={phase:'ready',value:'/assets/product-placeholder.png',confirmed:null,blob:null,message:`Photo removed. Save ${subject} to keep your changes.`};emit();return true;
     },
     selectedURL(){if(disposed||state.phase!=='ready')throw Error('Finish or resolve the photo upload before saving.');return state.value;},
     dispose(){disposed=true;++serial;controller?.abort();clearBlob();}
