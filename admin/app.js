@@ -14,6 +14,7 @@ import {categoryArrangement} from './category-arrangement.js';
 import {categoryNameField} from './category-name-field.js';
 import {updateNavIndicator,showNotification} from './micro-interactions.js';
 import {createNavigation,adminRoute,singleFlightCache} from './navigation.js';
+import {installSidebarController,isSidebarRouteActive} from './sidebar.js';
 import {productArrangement} from './product-arrangement.js';
 import {productPhoto} from './product-photo.js';
 import {attachIdleSession,beginIdleSession} from './idle-session.js';
@@ -54,13 +55,15 @@ async function ensureAccess(force=false){
     if(user.adminRole!==current.adminRole)catalogCache.clear();user=current;checkedAt=performance.now();
   })().finally(()=>{accessPending=null;});return accessPending;
 }
+const sidebarIcons={'':'layout-dashboard',products:'package',categories:'tags',promotions:'tags','audit-logs':'history',settings:'user-round',admins:'users-round'};
+function sidebarLink(target,label){const a=link(label,href(target),isSidebarRouteActive(target,route)?'active':'');a.dataset.sidebarLabel=label;a.setAttribute('aria-label',label);a.title=label;a.replaceChildren(e('span','nav-label',label));return a;}
 function updateNav(){
   const nav=app.querySelector('.nav');if(nav){const manage=[...nav.querySelectorAll('a')].find(a=>adminRoute(new URL(a.href),adminURL)==='admins');
-    if(user?.adminRole!=='owner')manage?.remove();else if(!manage)nav.insertBefore(link('Manage admins',href('admins')),nav.querySelector('button'));
+    if(user?.adminRole!=='owner')manage?.remove();else if(!manage)nav.insertBefore(sidebarLink('admins','Manage admins'),nav.querySelector('[data-sidebar-signout]'));
     const shellNode=app.querySelector('.shell');if(shellNode)shellNode.dataset.role=user?.adminRole||'preview';
     const pill=app.querySelector('.topbar .pill');if(pill)pill.textContent=preview?'Design preview':user?.adminRole==='owner'?'Owner / Super Admin':'Admin';
   }
-  for(const a of app.querySelectorAll('.nav a')){const target=adminRoute(new URL(a.href),adminURL);const symbol=({'':'layout-dashboard',products:'package',categories:'tags',promotions:'tags','audit-logs':'history',settings:'user-round',admins:'users-round'})[target];if(symbol)addIcon(a,symbol);const active=target===route||target==='products'&&route.startsWith('products/')||target==='categories'&&route.startsWith('categories/');a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}updateNavIndicator(nav);}
+  for(const a of app.querySelectorAll('.nav a')){const target=adminRoute(new URL(a.href),adminURL);const symbol=sidebarIcons[target];if(symbol)addIcon(a,symbol);const active=isSidebarRouteActive(target,route);a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}updateNavIndicator(nav);}
 async function navigate(href,options){if(navigation)return navigation.go(href,options);location.href=href;}
 
 const e = (tag, cls, text) => {
@@ -236,19 +239,22 @@ function shell() {
   app.replaceChildren();
   const shell2 = e("div", "shell"), aside = e("aside");
   shell2.dataset.role=user?.adminRole||'preview';
-  const brand = link("Chef", href(""), "brand");
-  brand.append(e("span", "", "Duo"), e("small", "", "MENU STUDIO"));
-  aside.append(brand);
+  const brand = link("ChefDuo", href(""), "brand");
+  brand.setAttribute('aria-label','ChefDuo Menu Studio');
+  brand.replaceChildren(e('span','brand-chef','Chef'),e('span','brand-duo','Duo'),e('small','','MENU STUDIO'));
+  const sidebarToggle=e('button','sidebar-toggle');sidebarToggle.type='button';
   const nav = e("nav", "nav");
   nav.setAttribute("aria-label", "Administration");
-  for (const [r, label] of [["", "Overview"], ["categories", "Categories"], ["products", "Products"], ["promotions", "Labels & Promotions"], ["audit-logs", "Activity log"], ["settings", "Account"]]) nav.append(link(label, href(r), route === r || r === "products" && route.startsWith("products/") || r === "categories" && route.startsWith("categories/") ? "active" : ""));
-  if (user?.adminRole === "owner") nav.append(link("Manage admins", href("admins"), route === "admins" ? "active" : ""));
-  nav.append(button("Sign out", async () => {
+  for (const [r, label] of [["", "Overview"], ["categories", "Categories"], ["products", "Products"], ["promotions", "Labels & Promotions"], ["audit-logs", "Activity log"], ["settings", "Account"]]) nav.append(sidebarLink(r,label));
+  if (user?.adminRole === "owner") nav.append(sidebarLink('admins','Manage admins'));
+  const signOut=button("Sign out", async () => {
     if(idleSession) {idleSession.logout();return;}
     if (client) result(await client.auth.signOut({scope:"global"}));
     location.replace(new URL("login/", adminURL).href);
-  }));
-  aside.append(nav, e("p", "aside-bottom", "A good menu starts here.\nChefDuo \xB7 Product management"));
+  });
+  signOut.dataset.sidebarSignout='true';signOut.replaceChildren(icon('log-out',18),e('span','nav-label','Sign out'));signOut.classList.add('with-icon');signOut.setAttribute('aria-label','Sign out');
+  nav.append(signOut);
+  aside.append(brand,sidebarToggle,nav,e("p", "aside-bottom", "A good menu starts here.\nChefDuo · Product management"));
   const workspace = e("div", "workspace"), top = e("header", "topbar");
   top.append(e("span", "eyebrow", "Your kitchen. Your menu."), e("span", "pill", preview ? "Design preview" : user?.adminRole === "owner" ? "Owner / Super Admin" : "Admin"));
   const main = e("main");
@@ -257,7 +263,7 @@ function shell() {
   if (preview) workspace.append(previewNotice());
   workspace.append(main);
   shell2.append(aside, workspace);
-  app.append(shell2);updateNav();
+  app.append(shell2);installSidebarController(shell2,aside,sidebarToggle);updateNav();
   return main;
 }
 function heading(main, title, description, action) {

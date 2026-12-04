@@ -1,5 +1,7 @@
 // Small local outline set. No library, font, CDN, remote SVG or user-supplied markup.
 const shapes={
+  'chevrons-right':[['path',{d:'m6 5 7 7-7 7 M13 5l7 7-7 7'}]],
+  'chevrons-left':[['path',{d:'m18 5-7 7 7 7 M11 5l-7 7 7 7'}]],
   'undo-2':[['path',{d:'M3 7v6h6 M3 13l5-5a8 8 0 1 1 0 11'}]],
   x:[['path',{d:'M18 6 6 18 M6 6l12 12'}]],
   'layout-dashboard':[['rect',{x:3,y:3,width:7,height:10,rx:1}],['rect',{x:14,y:3,width:7,height:6,rx:1}],['rect',{x:3,y:17,width:7,height:4,rx:1}],['rect',{x:14,y:13,width:7,height:8,rx:1}]],
