@@ -1,16 +1,26 @@
+import {menuUpdates} from './publication-presentation.js';
+import{spiceControl}from'./spice-control.js';
+import{spiceLabel}from'../spice-level.js';
+import{passwordMessage}from'./account-password.js';
+import {openDialog,confirmAction as decision,installInlineValidation,validateForm,fieldError} from './ui-feedback.js';
+import {passwordRequirements} from './password-requirements.js';
+import {accountPassword} from './account-password.js';
+import {promotionsPage} from './promotions-page.js';
+import {assignedBestSeller,labelSummary} from './promotions.js';
+import {openPublicationReview,openDraftHistory,openDeleteConfirmation} from './draft-dialogs.js';
 import {icon,addIcon,decorateControl} from './icons.js';
 import {activityEntry,readableTime} from './activity-display.js';
 import {categoryArrangement} from './category-arrangement.js';
+import {categoryNameField} from './category-name-field.js';
 import {updateNavIndicator,showNotification} from './micro-interactions.js';
 import {createNavigation,adminRoute,singleFlightCache} from './navigation.js';
 import {productArrangement} from './product-arrangement.js';
 import {productPhoto} from './product-photo.js';
 import {attachIdleSession,beginIdleSession} from './idle-session.js';
 import {imageControls} from './image-upload.js';
-import {privatePreview} from './private-images.js';
 import {CatalogDrafts,parseCentavos} from "./catalog-drafts.js";
-import {catalogChanges,oneStepRecovery,manilaDate} from "./draft-review.js";
-import { bindImage } from "./images.js";
+import {catalogChanges,publicationReview,recoveryLabel,manilaDate} from "./draft-review.js";
+import { bindImage, bindImagePreview } from "./images.js";
 import { accountOperation, readConfig, connection, allowPreview, authorize, loadCatalog, result, upload, imageURL, money, root } from "./data.js";
 const inviteParams = new URLSearchParams(location.hash.slice(1));
 const invitationToken = inviteParams.get("token_hash");
@@ -24,6 +34,7 @@ let drafts;
 let imageEditing = false, existingItemsOnly = true;
 let idleSession;
 let client, user, catalog = { products: [], categories: [] };
+let passwordSignOutPending=false;
 let navigation,renderSequence=0,checkedAt=0,accessPending=null,pageDirty=false;
 const dirtyForms=new Set(),pageCleanup=[];
 const catalogCache=singleFlightCache(async()=>{
@@ -50,7 +61,7 @@ function updateNav(){
     const shellNode=app.querySelector('.shell');if(shellNode)shellNode.dataset.role=user?.adminRole||'preview';
     const pill=app.querySelector('.topbar .pill');if(pill)pill.textContent=preview?'Design preview':user?.adminRole==='owner'?'Owner / Super Admin':'Admin';
   }
-  for(const a of app.querySelectorAll('.nav a')){const target=adminRoute(new URL(a.href),adminURL);const symbol=({'':'layout-dashboard',products:'package',categories:'tags','audit-logs':'history',settings:'user-round',admins:'users-round'})[target];if(symbol)addIcon(a,symbol);const active=target===route||target==='products'&&route.startsWith('products/');a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}updateNavIndicator(nav);}
+  for(const a of app.querySelectorAll('.nav a')){const target=adminRoute(new URL(a.href),adminURL);const symbol=({'':'layout-dashboard',products:'package',categories:'tags',promotions:'tags','audit-logs':'history',settings:'user-round',admins:'users-round'})[target];if(symbol)addIcon(a,symbol);const active=target===route||target==='products'&&route.startsWith('products/');a.classList.toggle('active',active);if(active)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current');}updateNavIndicator(nav);}
 async function navigate(href,options){if(navigation)return navigation.go(href,options);location.href=href;}
 
 const e = (tag, cls, text) => {
@@ -123,21 +134,8 @@ function selectField(label, options, value) {
   l.append(input);
   return { label: l, input };
 }
-function modal(title) {
-  const returnFocus=document.activeElement;
-  const d = e("dialog"), f = e("form");
-  const heading2 = e("h2", "", title);
-  heading2.id = "dialog-" + crypto.randomUUID();
-  d.setAttribute("aria-labelledby", heading2.id);
-  f.append(heading2);
-  const close=d.close.bind(d);let closing=false;d.close=(value)=>{if(closing)return;if(matchMedia('(prefers-reduced-motion: reduce)').matches){close(value);return;}closing=true;d.classList.add('is-closing');setTimeout(()=>close(value),160);};
-  d.append(f);
-  document.body.append(d);
-  d.addEventListener("cancel",event=>{event.preventDefault();d.close();});
-  d.addEventListener("close", () => {d.remove();if(returnFocus?.isConnected)returnFocus.focus({preventScroll:true});});
-  d.showModal();
-  return { d, f };
-}
+function modal(title){return openDialog(title);}
+installInlineValidation();
 function status(value) {
   return e("span", "status " + value, value);
 }
@@ -171,40 +169,9 @@ async function refreshCommitted() {
     return false;
   }
 }
-async function remove(table, item) {
-  guardWrite();
-  const { d, f } = modal("Delete " + item.name + "?");
-  f.append(e("p", "", "Remove this archived item from the draft only. Published revisions and recovery history are preserved. Type its exact name to confirm."));
-  const confirm = field("Item name", "text", "", true);
-  f.append(confirm.label);
-  const row = e("div", "actions");
-  row.append(button("Cancel", () => d.close()));
-  const submit = e("button", "danger", "Remove from draft");
-  submit.type = "submit";
-  row.append(submit);
-  f.append(row);
-  f.onsubmit = async (ev) => {
-    ev.preventDefault();
-    if (confirm.input.value !== item.name) {
-      confirm.input.setCustomValidity("Enter the exact item name.");
-      confirm.input.reportValidity();
-      return;
-    }
-    submit.disabled = true;
-    try {
-      await drafts.remove(table,item);
-      catalog=drafts.view();
-      const refreshed=true;
-      d.close();
-      render();
-      if(refreshed)savedDraftNotice();else toast("Deletion saved, but refresh failed. Reload before another change.");
-    } catch (err) {
-      fail(err);
-    } finally {
-      submit.disabled = false;
-    }
-  };
-  confirm.input.oninput = () => confirm.input.setCustomValidity("");
+async function remove(table,item){
+  return openDeleteConfirmation({drafts,guard:guardWrite,modal,table,item,
+    onCommitted:async()=>{catalogCache.fresh();clearDirty();catalog=drafts.view();await navigate(href(table==='menu_products'?'products':'categories'));},notify:toast});
 }
 async function login() {
   app.replaceChildren();
@@ -235,7 +202,7 @@ async function login() {
   if (!client) card.append(e("div", "notice", "Admin access is not enabled yet. Your public menu is unchanged."));
   card.append(button("Forgot your password?", async () => {
     if (!client) throw new Error("Account recovery becomes available after secure setup.");
-    if (!email.input.reportValidity()) return;
+    if(!email.input.validity.valid){fieldError(email.input,'Enter a valid email address.');email.input.focus();return;}
     result(await client.auth.resetPasswordForEmail(email.input.value, { redirectTo: new URL("recover/", adminURL).href }));
     toast("If this account can receive a recovery email, a link will be sent.");
   }));
@@ -275,7 +242,7 @@ function shell() {
   aside.append(brand);
   const nav = e("nav", "nav");
   nav.setAttribute("aria-label", "Administration");
-  for (const [r, label] of [["", "Overview"], ["products", "Products"], ["categories", "Categories"], ["audit-logs", "Activity log"], ["settings", "Account"]]) nav.append(link(label, href(r), route === r || r === "products" && route.startsWith("products/") ? "active" : ""));
+  for (const [r, label] of [["", "Overview"], ["products", "Products"], ["categories", "Categories"], ["promotions", "Labels & Promotions"], ["audit-logs", "Activity log"], ["settings", "Account"]]) nav.append(link(label, href(r), route === r || r === "products" && route.startsWith("products/") ? "active" : ""));
   if (user?.adminRole === "owner") nav.append(link("Manage admins", href("admins"), route === "admins" ? "active" : ""));
   nav.append(button("Sign out", async () => {
     if(idleSession) {idleSession.logout();return;}
@@ -306,10 +273,11 @@ function recent(logs) {
   if(!logs.length)list.append(e('div','empty',preview?'Activity will appear after account setup.':'No menu activity yet. Your next saved change will appear here.'));
   for(const row of logs)list.append(activityEntry(row,{viewer:user}));return list;
 }
-async function draftActivity(){return drafts.events();}
+async function draftActivity(options){return drafts.events(options);}
 
 function changeSummary(field) {
   const {from,to}=field;
+  if(field.field==='promotions')return 'Labels: '+labelSummary(from)+' → '+labelSummary(to);
   const show=value=>value===undefined?"not set":value===null?"none":String(value);
   if(field.field==="price_cents") return "Price: " + (Number.isInteger(from)?money(from):"none") + " → " + (Number.isInteger(to)?money(to):"none");
   if(field.field==="status") return "Visibility: " + show(from) + " → " + show(to);
@@ -319,74 +287,17 @@ function changeSummary(field) {
   if(field.field==="category_id") return "Category changed";
   if(field.field==="variants") return "Price options / variants changed";
   if(field.field==="image_url"||field.field==="image_path") return "Product image changed";
+  if(field.field==='spice_level')return 'Spice level: '+spiceLabel(from)+' → '+spiceLabel(to);
   if(field.field==="flavors") return "Flavors or sauces changed";
   if(field.field==="description") return "Description changed";
   return field.field.replaceAll("_"," ") + " changed";
 }
+let publicationStatusView=null,publicationFeedback=null;
 async function showDraftChanges() {
-  guardWrite();
-  const version=drafts.version,sequence=drafts.sequence;
-  const [published,events]=await Promise.all([drafts.published(),drafts.events()]);
-  if(published.sequence!==sequence)throw Error("The live revision changed. Reload the Dashboard before reviewing.");
-  const changes=catalogChanges(published.payload,drafts.catalog);
-  const last=events.filter(row=>row.version===version).sort((a,b)=>b.id-a.id)[0];
-  const {d,f}=modal("Review Draft "+version);
-  f.append(e("p","muted","Draft "+version+" · "+(last?"Saved "+manilaDate(last.occurred_at):"Save date unavailable")+" · Live revision "+sequence));
-  f.append(e("p","",changes.length?
-    changes.length+" changed item"+(changes.length===1?"":"s")+" will be included in the next publication. All other products and categories stay unchanged.":
-    "No unpublished changes. Your published menu is already up to date."));
-  const review=e("div","activity");
-  for(const change of changes){
-    const row=e("article");
-    row.append(e("strong","",change.type+" "+(change.section==="products"?"product":"category")+": "+change.name));
-    if(change.type==="Added")row.append(e("p","muted","New item in draft"));
-    if(change.type==="Removed")row.append(e("p","muted","Removed from draft"));
-    for(const detail of change.fields)row.append(e("p","muted",changeSummary(detail)));
-    review.append(row);
-  }
-  f.append(review,button("Close",()=>d.close()));
-  if(changes.length){
-    const action=button("Publish Draft "+version,async()=>{
-      guardWrite();
-      if(drafts.version!==version||drafts.sequence!==sequence)throw Error("The draft changed. Review it again before publishing.");
-      if(!window.confirm('Publish Draft '+version+' to the live restaurant menu? Review the listed changes before confirming.'))return;
-      action.disabled=true;
-      try{
-        await drafts.publish();
-        await refresh();
-        d.close();
-        await render();
-        toast("Draft "+version+" published successfully.");
-      }catch(error){action.disabled=true;action.textContent='Publication not confirmed — reload and check the live revision before retrying';throw error;}
-    },"primary");
-    f.append(action);
-  }
+  return openPublicationReview({drafts,guard:guardWrite,modal,onStateChange:phase=>{publicationFeedback={phase,version:drafts.version,sequence:drafts.sequence};publicationStatusView?.setOperation(phase);},onDraftChanged:async()=>{await refresh();publicationFeedback=null;await render();},onCommitted:async()=>{await refresh();publicationFeedback={phase:'success',version:drafts.version,sequence:drafts.sequence};await render();},notify:toast});
 }
 async function showDraftRecovery() {
-  guardWrite();
-  const version=drafts.version;
-  const events=await drafts.events();
-  const save=oneStepRecovery(events,version);
-  const {d,f}=modal("Recover previous draft");
-  if(save){
-    const prior=events.filter(row=>row.version===version-1).sort((a,b)=>b.id-a.id)[0];
-    f.append(e("p","","Restore Draft "+(version-1)),
-      e("p","muted",prior?"Saved "+manilaDate(prior.occurred_at):"Previous draft saved before "+manilaDate(save.occurred_at)),
-      e("p","muted","Restores the previous draft contents as a new version. Your published menu and full activity history stay unchanged."));
-    const action=button("Restore Draft "+(version-1),async()=>{
-      if(drafts.version!==version)throw Error("The draft changed. Reload before recovery.");
-      action.disabled=true;
-      try{
-        await drafts.restore(save.id);
-        await refresh();
-        d.close();
-        await render();
-        toast("Previous draft recovered as Draft "+drafts.version+". It is not published.");
-      }catch(error){action.disabled=false;throw error;}
-    },"primary");
-    f.append(action);
-  }else f.append(e("p","muted","No immediately previous saved draft is available. Older events remain in the Activity log."));
-  f.append(button("Close",()=>d.close()));
+  return openDraftHistory({drafts,guard:guardWrite,modal,onCommitted:async()=>{await refresh();await render();},notify:toast});
 }
 
 async function dashboard(main) {
@@ -402,15 +313,10 @@ async function dashboard(main) {
   }
   main.append(metrics);
   if(drafts?.editingEnabled || drafts?.publishingEnabled) {
-    const panel=e("section","panel draft-panel");
-    const badges=e('div','draft-badges');badges.append(e('span','','Draft '+drafts.version),e('span','','Live revision '+drafts.sequence));
-    const draftHeading=addIcon(e('h2','','Menu draft'),'file-pen',20);draftHeading.classList.add('icon-heading');
-    panel.append(draftHeading,badges,e('p','subtle','Saved changes stay in your draft until you review and publish them.'));
-    const actions=e('div','actions');actions.append(button('Preview publication',showDraftChanges,'primary'));
-    if(drafts.editingEnabled)actions.append(button('Recover previous draft',showDraftRecovery));
-    panel.append(actions);
-    if(!drafts.publishingEnabled)panel.append(e('p','notice','Publishing is currently paused. You can keep working on your draft.'));
-    main.append(panel);
+    publicationStatusView?.dispose();
+    publicationStatusView=menuUpdates({drafts,onReview:showDraftChanges,onRecover:showDraftRecovery,feedback:publicationFeedback});
+    pageCleanup.push(publicationStatusView.dispose);
+    main.append(publicationStatusView.element);
   } else main.append(e("p","notice","Catalog editing and publishing are disabled. The published customer menu remains available."));
   const grid = e("div", "two"), activity = e("section", "panel"), quick = e("section", "panel");
   activity.append(addIcon(e("h2", "icon-heading", "Recent menu activity"),"history",20), recent(preview ? [] : drafts && drafts.editingEnabled!==false ? (await draftActivity()).slice(0,5) : result(await client.from("menu_audit_logs").select("*").order("occurred_at", { ascending: false }).limit(5))));
@@ -459,11 +365,12 @@ async function products(main) {
   heading(main, "Products", "A place for every ChefDuo favorite.", !drafts?.newProducts?e('p','notice','Adding products is disabled.'):link("+ Add product", href("products/new"), "button primary"));
   const bar = e("div", "toolbar"), search = field("Search products", "search"), category = selectField("Category", [["", "All categories"], ...catalog.categories.map((c) => [c.id || c.slug, c.name])], ""), visibility = selectField("Visibility", [["", "All statuses"], ["published", "Published"], ["hidden", "Hidden"], ["archived", "Archived"]], "");
   search.input.placeholder = "Search by name\u2026";
-  bar.append(search.label, category.label, visibility.label);
+  const promotionFilter=selectField('Labels',[['','All labels'],['best','Best Seller']], '');
+  bar.append(search.label, category.label, visibility.label,promotionFilter.label);
   const count = e("p", "list-count"), list = e("div", "product-list");
   main.append(bar, count, list);
   const draw = async () => {
-    const filtered = catalog.products.filter((p) => p.name.toLowerCase().includes(search.input.value.toLowerCase()) && (!category.input.value || (p.category_id || p.category_slug) === category.input.value) && (!visibility.input.value || p.status === visibility.input.value));
+    const filtered = catalog.products.filter((p) => p.name.toLowerCase().includes(search.input.value.toLowerCase()) && (!category.input.value || (p.category_id || p.category_slug) === category.input.value) && (!visibility.input.value || p.status === visibility.input.value)&&(!promotionFilter.input.value||assignedBestSeller(p)));
     count.textContent = `${filtered.length} product${filtered.length === 1 ? "" : "s"}`;
     list.replaceChildren();
     if (!filtered.length) list.append(e("div", "empty", "No products match. Try a different search or filter."));
@@ -471,6 +378,7 @@ async function products(main) {
       const card = e("article", "product"), img = e("img");
       if (preview) img.src = new URL(item.image_url, root);
       else bindImage(img, client, item);
+      bindImagePreview(img, client, item, item.name);
       img.alt = item.name;
       img.loading = "lazy";
       const info = e("div");
@@ -489,7 +397,7 @@ async function products(main) {
       list.append(card);
     }
   };
-  for (const field2 of [search, category, visibility]) field2.input.addEventListener("input", draw);
+  for (const field2 of [search, category, visibility,promotionFilter]) field2.input.addEventListener("input", draw);
   await draw();
 }
 async function editProduct(main) {
@@ -524,7 +432,7 @@ async function editProduct(main) {
   description.label.classList.add("wide");
   description.input.maxLength = 2e3;
   const availability=selectField("Availability",[["yes","Available"],["no","Unavailable — omit from customer menu"]],item?.available===false?"no":"yes");
-  const state = selectField("Visibility", [["hidden", "Hidden \u2014 draft"], ["published", "Published"], ["archived", "Archived"]], item?.status || "hidden");
+  const state = selectField("Visibility", [["published", "Published"], ["hidden", "Hidden \u2014 draft"], ["archived", "Archived"]], item?.status || "published");
   const mode = selectField("Pricing", [["base", "One price"], ["variants", "Multiple sizes / variants"]], item?.variants?.length ? "variants" : "base");
   const price = field("Price (PHP)", "number", item?.price_cents !== null && item?.price_cents !== void 0 ? (item.price_cents / 100).toFixed(2).replace(/\.00$/, "") : "");
   price.input.min = "0";
@@ -560,6 +468,7 @@ async function editProduct(main) {
   variants.append(add);
   const flavors = field("Flavors & sauces \u2014 one per line", "textarea", (item?.flavors || []).join("\n"));
   flavors.label.classList.add("wide");
+  const spice=spiceControl(item);
   const image = field("Product photo", "file");
   image.input.accept = "image/jpeg,image/png,image/webp";
   image.input.disabled = !imageEditing;
@@ -568,6 +477,7 @@ async function editProduct(main) {
   const previewImg = e("img", "image-preview");
   previewImg.alt = "Product photograph preview";
   previewImg.hidden = !item;
+  if(item)bindImagePreview(previewImg, client, item, item.name);
   const productImageId=item?.id||crypto.randomUUID();
   let photoCanSave=true, saving=false, submit, imageControl, arrangement;
   const arrangementVersion=drafts.version;
@@ -589,7 +499,7 @@ async function editProduct(main) {
   name.input.addEventListener('input',()=>arrangement.updateEdited({name:name.input.value||'New product'}));
   state.input.addEventListener('change',()=>arrangement.updateEdited({status:state.input.value}));
   availability.input.addEventListener('change',()=>arrangement.updateEdited({available:availability.input.value==='yes'}));
-  form.append(basic,arrangeSection,pricingSection,photoSection);
+  form.append(basic,spice.element,arrangeSection,pricingSection,photoSection);
   function pricing() {
     const base = mode.input.value === "base";
     price.label.hidden = !base;
@@ -609,13 +519,7 @@ async function editProduct(main) {
   updateSave();
   actions.append(submit, link("Cancel", href("products")));
   if (item && !preview) {
-    actions.append(button("Archive", async () => {
-      await save("menu_products", { status: "archived" }, item.id, item.updated_at);
-      await navigate(href("products"));
-    }), button("Delete", () => {
-      if (item.status !== "archived") throw new Error("Archive this product before deleting it.");
-      return remove("menu_products", item);
-    }, "danger"));
+    actions.append(button("Delete",()=>remove("menu_products",item),"danger"));
   }
   form.append(dirtyNote, actions);
   main.append(form);
@@ -628,6 +532,7 @@ async function editProduct(main) {
     let uploaded;
     try {
       const payload = { name: name.input.value.trim(), category_id: category.input.value, description: description.input.value.trim(), status: state.input.value, price_cents: mode.input.value === "base" ? parseCentavos(price.input.value) : null, variants: mode.input.value === "variants" ? variantInputs.map((x) => ({ name: x.n.input.value.trim(), price_cents: parseCentavos(x.p.input.value) })) : [], flavors: flavors.input.value.split("\n").map((v) => v.trim()).filter(Boolean) };
+      if(spice.value()!==null||Object.hasOwn(item||{},'spice_level'))payload.spice_level=spice.value();
       if (!item || Object.hasOwn(item, "available")) payload.available = availability.input.value === "yes";
       if (mode.input.value === "variants" && !payload.variants.length) throw new Error("Add at least one price variant.");
       if(!item)payload.id=productImageId;
@@ -660,14 +565,17 @@ async function categoryForm(item) {
   if(!drafts?.categoryEditing)throw Error('Category editing is disabled.');
   const categoryVersion=drafts.version;
   const { d, f } = modal(item ? "Edit category" : "New category");d.classList.add('category-editor-dialog');
-  const name = field("Category name", "text", item?.name || "", true), description = field("Description", "textarea", item?.description || ""), state = selectField("Visibility", [["published", "Published"], ["hidden", "Hidden"], ["archived", "Archived"]], item?.status || "hidden"), image = field("Category photograph (max 5 MiB / 6 megapixels)", "file");
+  const name = field("Category name", "text", item?.name || "", true), description = field("Description", "textarea", item?.description || ""), state = selectField("Visibility", [["published", "Published"], ["hidden", "Hidden"], ["archived", "Archived"]], item?.status || "published"), image = field("Category photograph (max 5 MiB / 6 megapixels)", "file");
   image.input.accept = "image/jpeg,image/png,image/webp";
   image.input.disabled = !imageEditing;
   if(!imageEditing)image.label.append(e('small','help','Image uploads and replacements are disabled.'));
   const previewImg=e('img','image-preview');previewImg.hidden=!item;if(item)bindImage(previewImg,client,item);
+  if(item)bindImagePreview(previewImg, client, item, item.name);
   const categoryImageId=item?.id||crypto.randomUUID();
+  const validateCategoryName=categoryNameField(name.input,catalog.categories,categoryImageId);
   const imageControl=await imageControls({client,drafts,input:image.input,preview:previewImg,item,catalog,product:true,category:true,uploadScope:()=>({kind:'category',product:categoryImageId,operation:item?'replace':'create',version:drafts.version})});
-  image.label.append(imageControl.element,previewImg);
+  const photoLayout=e('div','wide category-photo-layout');
+  photoLayout.append(previewImg,imageControl.element);
 
   const orderSection=e('fieldset','category-order-section');orderSection.append(e('legend','','Category Arrangement'));
   const categoryOrder=categoryArrangement({client,catalog,edited:{...item,id:categoryImageId,name:name.input.value||'New category',status:state.input.value,_unsaved:!item},onChange:()=>{dirtyForms.add(f);}});
@@ -675,36 +583,24 @@ async function categoryForm(item) {
   name.input.addEventListener('input',()=>categoryOrder.updateEdited({name:name.input.value||'New category'}));
   state.input.addEventListener('change',()=>categoryOrder.updateEdited({status:state.input.value}));
   d.addEventListener('close',()=>categoryOrder.dispose(),{once:true});
-  f.append(name.label,description.label,state.label,image.label,orderSection);
+  f.append(name.label,description.label,state.label,image.label,photoLayout,orderSection);
   const actions = e("div", "actions category-modal-actions");
   const submit = e("button", "primary", "Save category");
   submit.type = "submit";
   submit.disabled = preview || !drafts;
-  if(imageEditing)actions.append(button('Upload and preview',async()=>{
-    guardSession();submit.disabled=true;
-    try{const url=await imageControl.selectedURL();if(!url)throw Error('Choose a photograph first.');
-      if(url==='/assets/product-placeholder.png')previewImg.src=url;
-      else{const blob=await privatePreview(client,url);previewImg.src=blob;d.addEventListener('close',()=>URL.revokeObjectURL(blob),{once:true});}
-      previewImg.hidden=false;toast('Photograph ready. Save category to attach it to the draft.');
-    }catch(error){fail(error);}finally{submit.disabled=false;}
-  }));
   actions.append(submit, button("Cancel", () => d.close()));
-  if (item && !preview) actions.append(button("Delete", () => {
-    if (item.status !== "archived") throw Error("Archive this category before deleting it.");
-    if (catalog.products.some((p) => p.category_id === item.id)) throw new Error("Move or delete dependent products before deleting this category.");
-    d.close();
-    return remove("menu_categories", item);
-  }, "danger"));
+  if(item&&!preview)actions.append(button('Delete',()=>new Promise(resolve=>{d.addEventListener('close',async()=>{try{await remove('menu_categories',item);}catch(error){fail(error);}resolve();},{once:true});d.close();}),'danger'));
   f.append(actions);
   f.onsubmit = async (ev) => {
     ev.preventDefault();
     if(submit.disabled)return;
-    submit.disabled=true;categoryOrder.setDisabled(true);
+    submit.disabled=true;submit.textContent='Saving…';submit.setAttribute('aria-busy','true');categoryOrder.setDisabled(true);
     const pendingOrder=categoryOrder.ids;
     let uploaded;
     try {
       guardWrite();
       const payload = { name: name.input.value.trim(), description: description.input.value.trim(), status: state.input.value };
+      if(!validateCategoryName()){name.input.focus();return;}
       if (!item) {payload.slug = categorySlug(payload.name,categoryImageId);payload.id=categoryImageId;}
       uploaded = await imageControl.selectedURL();
       if(uploaded){payload.image_path=null;payload.image_url=uploaded;}
@@ -712,12 +608,13 @@ async function categoryForm(item) {
       await save("menu_categories", payload, item?.id, item?.updated_at,{categoryArrangement:pendingOrder,expectedVersion:categoryVersion});
       // Immutable images and previous revisions are retained; never delete on replacement.
       d.close();
-      render();
+      await render();
+      toast('Category saved.');
     } catch (err) {
       // A verified orphan upload is retained for later authorized, reference-aware GC.
       fail(err);
     } finally {
-      submit.disabled = false;categoryOrder.setDisabled(false);
+      submit.disabled = false;submit.textContent='Save category';submit.removeAttribute('aria-busy');categoryOrder.setDisabled(false);
     }
   };
 }
@@ -748,29 +645,46 @@ async function arrangeCategories(){
 }
 async function categories(main) {
   const categoryActions=e('div','category-page-actions');
-  if(drafts?.categoryEditing&&!preview){if(!drafts.existingItemsOnly)categoryActions.append(button('+ Add category',()=>categoryForm(),'primary'));categoryActions.append(button('Arrange Categories',arrangeCategories));}
+  if(drafts?.categoryEditing&&!preview){categoryActions.append(button('+ Add category',()=>categoryForm(),'primary'));categoryActions.append(button('Arrange Categories',arrangeCategories));}
   else categoryActions.append(e('p','notice','Category changes remain disabled.'));
   heading(main,'Categories','Organize your menu. Keep familiar links working.',categoryActions);
+  const filterBar=e('div','toolbar category-filter-toolbar');
+  const visibility=selectField('Visibility',[["","All statuses"],["published","Published"],["hidden","Hidden"],["archived","Archived"]],"");
+  filterBar.append(visibility.label);
+  const count=e('p','list-count');
   const grid = e("div", "category-grid");
-  for (const item of catalog.categories) {
-    const card = e("article", "category-card"), img = e("img");
-    if (preview) img.src = new URL(item.image_url, root);
-    else bindImage(img, client, item);
-    img.alt = item.name;
-    const body = e("div", "body");
-    body.append(e("h2", "", item.name), status(item.status), e("p", "subtle", `${catalog.products.filter((p) => (p.category_id || p.category_slug) === (item.id || item.slug)).length} products \xB7 Order ${item.sort_order}`));
-    if (drafts?.categoryEditing) body.append(button("Edit category", () => categoryForm(item)));
-    if(drafts?.editingEnabled&&!preview)body.append(button("Arrange products",()=>arrangeCategoryProducts(item)));
-    card.append(img, body);
-    grid.append(card);
-  }
-  if (!catalog.categories.length) grid.append(e("div", "empty", "No categories yet. Add a category before adding products."));
-  main.append(grid);
+  const draw=()=>{
+    const filtered=catalog.categories.filter(item=>!visibility.input.value||item.status===visibility.input.value);
+    count.textContent=`${filtered.length} categor${filtered.length===1?'y':'ies'}`;
+    grid.replaceChildren();
+    for (const item of filtered) {
+      const card = e("article", "category-card"), img = e("img");
+      if (preview) img.src = new URL(item.image_url, root);
+      else bindImage(img, client, item);
+      bindImagePreview(img, client, item, item.name);
+      img.alt = item.name;
+      const body = e("div", "body");
+      body.append(e("h2", "", item.name), status(item.status), e("p", "subtle", `${catalog.products.filter((p) => (p.category_id || p.category_slug) === (item.id || item.slug)).length} products \xB7 Order ${item.sort_order}`));
+      if (drafts?.categoryEditing) body.append(button("Edit category", () => categoryForm(item)));
+      if(drafts?.editingEnabled&&!preview)body.append(button("Arrange products",()=>arrangeCategoryProducts(item)));
+      card.append(img, body);
+      grid.append(card);
+    }
+    if(!filtered.length)grid.append(e('div','empty',catalog.categories.length?'No categories match this visibility filter.':'No categories yet. Add a category before adding products.'));
+  };
+  visibility.input.addEventListener('input',draw);
+  main.append(filterBar,count,grid);
+  draw();
 }
 async function audit(main) {
   main.classList.add('audit-page');
-  heading(main, "Activity log", "See what changed, who made the change, and when. Times are shown in Philippine time. Times shown in Asia/Manila.");
-  if(drafts && drafts.editingEnabled!==false){main.append(recent(await draftActivity()),e('p','subtle','Showing the latest 100 menu events. Open View details to review the original recorded information.'));return;}
+  heading(main, "Activity log", "See what changed, who made the change, and when.");
+  if(drafts && drafts.editingEnabled!==false){
+    const list=e('div'),message=e('p','subtle','Dates and times are shown in Philippine time.');let cursor;
+    const more=button('Load more activity',async()=>{more.disabled=true;try{await draw();}finally{more.disabled=false;}});
+    async function draw(){const rows=await draftActivity({limit:25,...(cursor!==undefined?{beforeId:cursor}:{})});if(!Array.isArray(rows))throw Error('Activity could not be read.');list.append(recent(rows));if(rows.length)cursor=rows.at(-1).id;more.hidden=rows.length<25;}
+    main.append(list,message,more);await draw();return;
+  }
   const panel = e("section", "panel");
   let page = 0;
   const list = e("div");
@@ -791,60 +705,17 @@ async function settings(main) {
   heading(main, "Your account", "Keep access to your menu secure.");
   const panel = e("section", "panel field-group");
   panel.append(e("h2", "", "Administrator account"), e("p", "long", preview ? "No account connected in design preview" : user.email), e("p", "muted", "Access is granted explicitly in the database. Signing in alone does not grant menu-management permissions."));
-  const form = e("form", "field-group"), password = field("New password", "password", "", true), confirm = field("Confirm password", "password", "", true);
-  password.input.minLength = 12;
-  password.input.autocomplete = confirm.input.autocomplete = "new-password";
-  const submit = e("button", "primary", "Change password");
-  submit.type = "submit";
-  submit.disabled = preview;
-  const currentPassword = field("Current password (if requested)", "password");
-  currentPassword.input.autocomplete = "current-password";
-  const nonce = field("Email verification code (if requested)", "text");
-  nonce.input.autocomplete = "one-time-code";
-  nonce.input.inputMode = "numeric";
-  const verify = button("Send verification code", async () => {
-    guardSession();
-    result(await client.auth.reauthenticate());
-    toast("Check your email for a verification code.");
-  });
-  verify.disabled = preview;
-  form.append(
-    password.label,
-    confirm.label,
-    currentPassword.label,
-    verify,
-    nonce.label,
-    e("p", "help", "Your security settings may require your current password or an email code. A valid recovery session is checked by Supabase."),
-    submit
-  );
-  form.onsubmit = async (ev) => {
-    ev.preventDefault();
-    if (password.input.value !== confirm.input.value) {
-      confirm.input.setCustomValidity("Passwords must match.");
-      confirm.input.reportValidity();
-      return;
-    }
-    submit.disabled = true;
-    try {
-      guardSession();
-      const change = { password: password.input.value };
-      if (currentPassword.input.value) change.current_password = currentPassword.input.value;
-      if (nonce.input.value.trim()) change.nonce = nonce.input.value.trim();
-      result(await client.auth.updateUser(change));
-      form.reset();
-      toast("Password changed. Other sessions may remain active; sign out globally if needed.");
-    } catch (err) {
-      fail(err);
-    } finally {
-      submit.disabled = false;
-    }
-  };
-  confirm.input.oninput = () => confirm.input.setCustomValidity("");
-  panel.append(form, e("p", "subtle", "Use a unique password of at least 12 characters. Recovery uses a verified email link; email delivery and allowed redirect URLs must be configured in Supabase."), button(preview ? "Exit preview" : "Sign out", async () => {
-    if (client) result(await client.auth.signOut());
+  panel.classList.add('account-information');
+  const passwordPanel=e('section','panel account-security');
+  main.append(panel,passwordPanel);
+  accountPassword(passwordPanel,{auth:client?.auth,user,guard:guardSession,modal,e,field,disabled:preview,
+    onSuccess:()=>{clearDirty();idleSession?.saved();},
+    onSignOutPending:value=>{passwordSignOutPending=value;},
+    onSignedOut:()=>{idleSession?.signedOut();stopPrivateNavigation();location.replace(new URL('login/',adminURL).href);}});
+  panel.append(button(preview ? "Exit preview" : "Sign out", async () => {
+    if(client) result(await client.auth.signOut());
     location.href = new URL("login/", adminURL).href;
   }));
-  main.append(panel);
 }
 async function render({before,valid=()=>true}={}) {
   if(idleSession?.locked)return;
@@ -858,6 +729,7 @@ async function render({before,valid=()=>true}={}) {
     else if(currentRoute==='products')await products(stage);
     else if(currentRoute==='products/new')await editProduct(stage);
     else if(currentRoute==='categories')await categories(stage);
+    else if(currentRoute==='promotions')pageCleanup.push(promotionsPage(stage,{drafts,onDirty:value=>{pageDirty=value;},onSaved:async()=>{await refresh();await render();},bindPhoto:(img,row)=>bindImage(img,client,row),guard:guardSession,notify:toast}));
     else if(currentRoute==='audit-logs')await audit(stage);
     else if(currentRoute==='settings')await settings(stage);
     else if(currentRoute==='admins')await manageAdmins(stage);
@@ -871,7 +743,7 @@ async function render({before,valid=()=>true}={}) {
 }
 function installNavigation(){
   navigation=createNavigation({base:adminURL,guard:()=>!idleSession?.locked&&!!user,
-    canLeave:()=>!hasUnsaved()||window.confirm('Leave this page? Unsaved changes will be discarded.'),
+    canLeave:()=>!hasUnsaved()||decision({title:'Discard unsaved changes?',message:'Your unsaved changes on this page will be discarded.'}),
     onNavigate:async(url,isCurrent)=>{
       cleanupPage();route=adminRoute(url,adminURL);updateNav();
       await render({valid:isCurrent,before:async()=>{await ensureAccess(route==='admins');if(!isCurrent())return;if(!['settings','admins'].includes(route))await catalogCache.read(route==='products/new');}});
@@ -919,7 +791,7 @@ async function start() {
     idleSession=attachIdleSession({client,user,app,loginURL:new URL("login/",adminURL).href});
     if(idleSession.locked)return;
     client.auth.onAuthStateChange((event,session) => {
-      if(event === "SIGNED_OUT"){if(!idleSession.locked)idleSession.signedOut();stopPrivateNavigation();location.replace(new URL("login/",adminURL));}
+      if(event === "SIGNED_OUT"){if(passwordSignOutPending)return;if(!idleSession.locked)idleSession.signedOut();stopPrivateNavigation();location.replace(new URL("login/",adminURL));}
       else if(session?.user?.id&&user&&session.user.id!==user.id){idleSession.signedOut();stopPrivateNavigation();location.replace(new URL("login/",adminURL));}
     });
     document.addEventListener("visibilitychange", async () => {
@@ -1097,26 +969,23 @@ async function acceptInvitation() {
   const submit = e("button", "primary", "Set password and activate");
   submit.type = "submit";
   form.append(password.label, confirm.label, submit);
+  const passwordCheck=passwordRequirements({form,password:password.input,confirm:confirm.input,submit});
   card.append(form);
   form.onsubmit = async (event) => {
     event.preventDefault();
-    if (password.input.value !== confirm.input.value) {
-      confirm.input.setCustomValidity("Passwords must match.");
-      confirm.input.reportValidity();
-      return;
-    }
-    submit.disabled = true;
+    if(!passwordCheck.valid()||!validateForm(form))return;
+    if(submit.dataset.busy)return;submit.dataset.busy='true';submit.disabled=true;
     try {
       await accountOperation(client, { action: "accept", password: password.input.value });
       result(await client.auth.signOut());
       location.replace(new URL("login/", adminURL).href);
     } catch (error2) {
-      fail(error2);
+      fieldError(password.input,passwordMessage(error2));password.input.focus();
     } finally {
-      submit.disabled = false;
+      delete submit.dataset.busy;submit.disabled=!passwordCheck.valid();
     }
   };
-  confirm.input.oninput = () => confirm.input.setCustomValidity("");
+  confirm.input.oninput = () => {confirm.input.setCustomValidity("");passwordCheck.refresh();};
 }
 async function recoverPassword() {
   app.replaceChildren();
@@ -1141,24 +1010,21 @@ async function recoverPassword() {
   const submit = e("button", "primary", "Save new password");
   submit.type = "submit";
   form.append(password.label, confirm.label, submit);
+  const passwordCheck=passwordRequirements({form,password:password.input,confirm:confirm.input,submit});
   card.append(form);
   form.onsubmit = async (event) => {
     event.preventDefault();
-    if (password.input.value !== confirm.input.value) {
-      confirm.input.setCustomValidity("Passwords must match.");
-      confirm.input.reportValidity();
-      return;
-    }
-    submit.disabled = true;
+    if(!passwordCheck.valid()||!validateForm(form))return;
+    if(submit.dataset.busy)return;submit.dataset.busy='true';submit.disabled=true;
     try {
       result(await client.auth.updateUser({ password: password.input.value }));
       result(await client.auth.signOut());
       location.replace(new URL("login/", adminURL).href);
     } catch (error2) {
-      fail(error2);
+      fieldError(password.input,passwordMessage(error2));password.input.focus();
     } finally {
-      submit.disabled = false;
+      delete submit.dataset.busy;submit.disabled=!passwordCheck.valid();
     }
   };
-  confirm.input.oninput = () => confirm.input.setCustomValidity("");
+  confirm.input.oninput = () => {confirm.input.setCustomValidity("");passwordCheck.refresh();};
 }

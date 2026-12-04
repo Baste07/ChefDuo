@@ -5,8 +5,8 @@ import { CatalogDrafts } from "../admin/catalog-drafts.js";
 function fixture() {
   return {
     categories: [
-      { id: "cat-b", slug: "b", sort_order: 1, status: "published" },
-      { id: "cat-a", slug: "a", sort_order: 0, status: "published" }
+      { id: "cat-b", name: "B", slug: "b", sort_order: 1, status: "published" },
+      { id: "cat-a", name: "A", slug: "a", sort_order: 0, status: "published" }
     ],
     products: [
       { id: "prod-b", legacy_key: "b", category_id: "cat-b", sort_order: 1, status: "published", price_cents: 2150, variants: [], image_url: "b", image_path: null },

@@ -29,11 +29,12 @@ export function showNotification(node,{tone='success',duration,key=node.textCont
   const existing=document.querySelector('.toast');
   if(existing?.dataset.noticeKey===key&&existing.dataset.tone===tone&&!existing.classList.contains('is-leaving')){existing.refreshLifetime?.();return existing;}
   existing?.dismissNotice?.(true);if(existing?.isConnected)existing.remove();
-  const symbol=icon(tone==='error'?'triangle-alert':'circle-check',20);symbol.classList.add('notice-icon');node.prepend(symbol);node.classList.add('with-notice-icon');
+  if(!['success','error','warning','info'].includes(tone))tone='info';
+  const symbol=icon(tone==='error'||tone==='warning'?'triangle-alert':tone==='success'?'circle-check':'info',20);symbol.classList.add('notice-icon');node.prepend(symbol);node.classList.add('with-notice-icon');
   node.classList.add('toast');node.dataset.tone=tone;node.dataset.noticeKey=key;
-  node.setAttribute('role',tone==='error'?'alert':'status');node.setAttribute('aria-atomic','true');
+  node.setAttribute('role',tone==='error'?'alert':'status');node.setAttribute('aria-live',tone==='error'?'assertive':'polite');node.setAttribute('aria-atomic','true');
   const close=document.createElement('button');close.type='button';close.className='toast-dismiss';close.textContent='×';close.setAttribute('aria-label','Dismiss notification');node.append(close);
-  const previousFocus=document.activeElement,lifetime=duration??(tone==='error'?0:Math.max(8000,Math.min(14000,key.length*45)));
+  const previousFocus=document.activeElement,lifetime=duration??(tone==='error'||tone==='warning'?0:Math.max(8000,Math.min(14000,key.length*45)));
   let timer,remaining=lifetime,started=0,closed=false;
   function pause(){clearTimeout(timer);if(started){remaining=Math.max(0,remaining-(performance.now()-started));started=0;}}
   function resume(){if(closed||!lifetime||document.hidden||node.matches(':hover')||node.contains(document.activeElement))return;clearTimeout(timer);started=performance.now();timer=setTimeout(()=>dismiss(),remaining);}

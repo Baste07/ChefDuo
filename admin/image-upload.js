@@ -49,7 +49,7 @@ export async function uploadImage(client,file,options={}) {
   return uploadSelected({client,file,options,validate:validateImage,readConfig});
 }
 
-export async function imageControls({client, drafts, input, preview, item, catalog, product = false,category = false,uploadScope}) {
+export async function imageControls({client, drafts, input, preview, item, catalog, product = false,category = false,showVerifiedPhotographChoice = !category,uploadScope}) {
   const label = document.createElement('div');
   if(!product){input.disabled=true;return {element:label,selectedURL:async()=>null};}
   if(!drafts || (!drafts.imageEditing && drafts.existingItemsOnly))return {element:label,selectedURL:async()=>null};
@@ -60,11 +60,13 @@ export async function imageControls({client, drafts, input, preview, item, catal
   choice.setAttribute('aria-label', 'Choose a verified photograph');
   choice.append(new Option(item ? 'Keep current photograph' : 'Use default photograph', ''));
   choice.append(new Option('Remove photograph — use placeholder', '__placeholder__'));
-  const names = new Map([...catalog.products, ...catalog.categories].map(row => [row.image_url, row.name]));
-  const {data, error} = await client.rpc('chefduo_catalog_assets');
-  if (error) throw new Error('Verified photographs could not be loaded.');
-  for (const asset of (category ? [] : data)) choice.append(new Option(names.has(asset.url) ? names.get(asset.url) + ' photograph' : 'Uploaded photograph ' + (choice.options.length), asset.url));
-  label.append(title, choice);
+  if(showVerifiedPhotographChoice){
+    const names = new Map([...catalog.products, ...catalog.categories].map(row => [row.image_url, row.name]));
+    const {data, error} = await client.rpc('chefduo_catalog_assets');
+    if (error) throw new Error('Verified photographs could not be loaded.');
+    for (const asset of data) choice.append(new Option(names.has(asset.url) ? names.get(asset.url) + ' photograph' : 'Uploaded photograph ' + (choice.options.length), asset.url));
+    label.append(title, choice);
+  }
   let previewBlob, localBlob, pending, uploadedFile, uploadedURL, validationError = '', outcomeUncertain=false;
   choice.addEventListener('change', async () => {
     if(choice.value==='__placeholder__'){if(pending||outcomeUncertain){choice.value='';status.textContent='Resolve the pending upload before changing its picture.';return;}validationError='';input.value='';input.setCustomValidity('');input.removeAttribute('aria-invalid');if(localBlob){URL.revokeObjectURL(localBlob);localBlob=undefined;}preview.dispatchEvent(new Event('local-photo-selected'));preview.src='/assets/product-placeholder.png';preview.hidden=false;status.textContent='Save draft to remove the photograph.';return;}

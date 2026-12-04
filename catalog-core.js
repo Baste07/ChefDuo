@@ -1,3 +1,4 @@
+import{validateSpiceCatalog}from'./spice-level.js';
 export function visibleCatalog({ categories, products }) {
   const ordered = rows => [...rows].sort((a, b) => a.sort_order - b.sort_order || a.id.localeCompare(b.id));
   const visible = ordered(categories.filter(row => row.status === "published"));
@@ -21,6 +22,7 @@ export async function catalogDigest(catalog) {
 }
 
 export async function verifyCatalogRevision(catalog, visible, revision) {
+  validateSpiceCatalog(catalog);
   if (!visible.products.length || visible.categories.length !== catalog.categories.length ||
       visible.products.length !== catalog.products.length ||
       new Set(visible.categories.map(row => row.id)).size !== visible.categories.length ||

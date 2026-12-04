@@ -130,6 +130,83 @@ function recoverVisible() {
   }
 }
 if (typeof window !== "undefined") window.addEventListener("online", recoverVisible);
+function openImagePreview({ client, row, src, title = "Photo preview" }) {
+  if (!document?.body) return;
+  const dialog = document.createElement("dialog");
+  dialog.className = "image-lightbox";
+  dialog.setAttribute("aria-label", title);
+  dialog.setAttribute("aria-modal", "true");
+  const frame = document.createElement("div");
+  frame.className = "image-lightbox-frame";
+  const close = document.createElement("button");
+  close.type = "button";
+  close.className = "image-lightbox-close";
+  close.setAttribute("aria-label", "Close photo preview");
+  close.textContent = "\u00d7";
+  const status = document.createElement("p");
+  status.className = "image-lightbox-status";
+  status.setAttribute("role", "status");
+  status.textContent = "Loading photo\u2026";
+  const image = document.createElement("img");
+  image.alt = title;
+  image.hidden = true;
+  const fallback = document.createElement("p");
+  fallback.className = "image-lightbox-fallback";
+  fallback.textContent = "This photo could not be loaded.";
+  fallback.hidden = true;
+  frame.append(close, status, image, fallback);
+  dialog.append(frame);
+  document.body.append(dialog);
+  const cleanup = () => dialog.remove();
+  close.addEventListener("click", () => dialog.close());
+  dialog.addEventListener("close", cleanup);
+  dialog.addEventListener("cancel", () => dialog.close());
+  dialog.addEventListener("keydown", (event) => { if (event.key === "Escape") dialog.close(); });
+  dialog.addEventListener("click", (event) => { if (event.target === dialog) dialog.close(); });
+  dialog.showModal();
+  close.focus();
+  const load = async () => {
+    status.hidden = false;
+    fallback.hidden = true;
+    image.hidden = true;
+    try {
+      let next = src;
+      const local = typeof next === "string" && (next.startsWith("blob:") || next.startsWith("data:"));
+      if (!local && row && privateImage(row.image_url) && client) next = await privatePreview(client, row.image_url);
+      if (!next) throw new Error("Missing photo");
+      image.onload = () => { status.hidden = true; fallback.hidden = true; image.hidden = false; };
+      image.onerror = () => { status.hidden = true; image.hidden = true; fallback.hidden = false; };
+      image.src = next;
+    } catch {
+      status.hidden = true;
+      image.hidden = true;
+      fallback.hidden = false;
+    }
+  };
+  load();
+}
+function bindImagePreview(img, client, row, title) {
+  if (!img || img.dataset.previewBound === "true") return;
+  img.dataset.previewBound = "true";
+  img.classList.add("image-viewer-trigger");
+  img.tabIndex = 0;
+  img.setAttribute("role", "button");
+  img.setAttribute("aria-label", `View ${title || row?.name || "photo"} in full`);
+  const open = () => openImagePreview({ client, row, src: img.currentSrc || img.src, title: title || row?.name || "Photo preview" });
+  img.addEventListener("click", (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    open();
+  });
+  img.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      open();
+    }
+  });
+}
 export {
-  bindImage
+  bindImage,
+  bindImagePreview,
+  openImagePreview
 };

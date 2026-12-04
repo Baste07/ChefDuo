@@ -2,7 +2,7 @@
 function normalized(value) {
   if (Array.isArray(value)) return value.map(normalized);
   if (value && typeof value === 'object') {
-    return Object.fromEntries(Object.keys(value).sort().map(key => [key, normalized(value[key])]));
+    return Object.fromEntries(Object.keys(value).filter(key => key !== 'updated_at').sort().map(key => [key, normalized(value[key])]));
   }
   return value;
 }
@@ -26,7 +26,7 @@ export function catalogChanges(published, draft) {
         continue;
       }
       const fields = [...new Set([...Object.keys(oldItem),...Object.keys(newItem)])]
-        .filter(field => !same(oldItem[field], newItem[field]))
+        .filter(field => field !== 'updated_at' && !same(oldItem[field], newItem[field]))
         .map(field => ({field, from: oldItem[field], to: newItem[field]}));
       if (fields.length) changes.push({section, type: 'Edited', name: newItem.name, before: oldItem, after: newItem, fields});
     }
@@ -51,4 +51,22 @@ export function manilaDate(timestamp) {
   return Number.isFinite(date.getTime()) ? new Intl.DateTimeFormat('en-PH', {
     dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila'
   }).format(date) : 'Date unavailable';
+}
+
+// Match the existing server's customer-visible projection; hidden draft rows are retained separately.
+export function publicationReview(published, draft) {
+  if (!Array.isArray(draft?.categories) || !Array.isArray(draft?.products)) throw Error('Incomplete draft review.');
+  const categories = draft.categories.filter(row => row.status === 'published');
+  const ids = new Set(categories.map(row => row.id));
+  const products = draft.products.filter(row => row.status === 'published' && row.available !== false && ids.has(row.category_id));
+  const visible = {categories, products};
+  const productIds = new Set(products.map(row => row.id));
+  return {visible, changes: catalogChanges(published, visible),
+    unpublished: {categories: draft.categories.filter(row => !ids.has(row.id)), products: draft.products.filter(row => !productIds.has(row.id))}};
+}
+
+export function recoveryLabel(snapshot) {
+  const title = 'Draft ' + snapshot.source_version;
+  if (snapshot.snapshot_side === 'before') return title + ' — recorded before saving Draft ' + snapshot.event_version;
+  return title + (snapshot.source_action === 'DRAFT_RESTORE' ? ' — recovered contents' : ' — saved contents');
 }

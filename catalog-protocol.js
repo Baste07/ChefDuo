@@ -1,3 +1,4 @@
+import{validateSpiceCatalog}from'./spice-level.js';
 import {catalogDigest,visibleCatalog,verifyCatalogRevision} from './catalog-core.js';
 let highest = 0;
 export function atomicRequested() {
@@ -8,6 +9,7 @@ export async function validateSnapshot(envelope, minimum = 0) {
       !['available','unavailable'].includes(envelope.state)) throw Error('Invalid or stale catalog revision');
   const payload=envelope.payload;
   if (!payload || !Array.isArray(payload.categories) || !Array.isArray(payload.products)) throw Error('Incomplete revision');
+  validateSpiceCatalog(payload);
   if (envelope.state==='available') await verifyCatalogRevision(payload,visibleCatalog(payload),envelope.digest);
   else if(payload.products.length || await catalogDigest(payload)!==envelope.digest) throw Error('Invalid withdrawal');
   return envelope;

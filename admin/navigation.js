@@ -1,16 +1,17 @@
-const routes=new Set(['','products','products/new','categories','audit-logs','settings','admins']);
+const routes=new Set(['','products','products/new','categories','promotions','audit-logs','settings','admins']);
 export function adminRoute(url,base){
   if(url.origin!==base.origin||!url.pathname.startsWith(base.pathname)||url.hash)return null;
   const route=url.pathname.slice(base.pathname.length).replace(/\/$/,'').replace(/\/index\.html$/,'').replace(/^index\.html$/,'');
   return routes.has(route)?route:null;
 }
 export function createNavigation({base,onNavigate,canLeave=()=>true,guard=()=>true,win=window,doc=document}){
-  let serial=0,stopped=false,current=new URL(win.location.href),index=Number(win.history.state?.chefduoPage)||0,suppress=false;
+  let deciding=false,serial=0,stopped=false,current=new URL(win.location.href),index=Number(win.history.state?.chefduoPage)||0,suppress=false;
   const scroll=new Map();win.history.replaceState({...win.history.state,chefduoPage:index},'',current.href);win.history.scrollRestoration='manual';
   async function go(href,{pop=false,replace=false}={}){
     const url=new URL(href,current);if(stopped||adminRoute(url,base)===null||!guard())return false;
     if(url.href===current.href&&!pop)return false;
-    if(!canLeave()){
+    if(deciding)return false;deciding=true;let allowed=false;try{allowed=await canLeave();}finally{deciding=false;}if(stopped||!guard())return false;
+    if(!allowed){
       if(pop){const next=Number(win.history.state?.chefduoPage);if(Number.isFinite(next)&&next!==index){suppress=true;win.history.go(index-next);}else win.history.pushState({chefduoPage:index},'',current.href);}
       return false;
     }

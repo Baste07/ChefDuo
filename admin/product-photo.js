@@ -1,3 +1,4 @@
+import{confirmAction as decision}from'./ui-feedback.js';
 import {validateImage} from './image-upload.js';
 import {createQuarantineUploader} from './quarantine.js';
 import {privateImage,privatePreview} from './private-images.js';
@@ -56,11 +57,10 @@ export function productPhoto({client,drafts,input,preview,item,uploadScope,edita
   choose.onclick=()=>input.click();input.onchange=()=>{select(input.files?.[0]);};
   remove.onclick=()=>{releaseExisting();if(state.remove()){onChange();empty.firstChild.textContent='No product photo';}};
   discard.onclick=()=>{if(!frozen&&state.discard()){showExisting();}};retry.onclick=()=>{if(!frozen)state.retryPreview();};
-  reload.onclick=()=>{if(window.confirm('Reload this product? Unsaved changes will be lost.'))location.reload();};
+  reload.onclick=async()=>{if(await decision({title:'Reload product?',message:'Unsaved changes will be lost.',confirm:'Reload product',cancel:'Keep editing'}))location.reload();};
   drop.addEventListener('dragover',event=>{event.preventDefault();if(!view?.busy&&view?.phase!=='uncertain')drop.classList.add('is-dragging');});
   drop.addEventListener('dragleave',()=>drop.classList.remove('is-dragging'));
   drop.addEventListener('drop',event=>{event.preventDefault();drop.classList.remove('is-dragging');if(event.dataTransfer?.files.length!==1){status.textContent='Choose one photo at a time.';return;}select(event.dataTransfer.files[0]);});
-  drop.addEventListener('click',()=>{if(!choose.disabled)input.click();});
   preview.addEventListener('load',()=>{preview.classList.remove('photo-reveal');requestAnimationFrame(()=>{if(preview.isConnected)preview.classList.add('photo-reveal');});});
   preview.addEventListener('error',()=>{if(!disposed){preview.hidden=true;empty.hidden=false;status.textContent='Photo preview unavailable.';}});
   const dispose=()=>{if(disposed)return;disposed=true;state.dispose();releaseExisting();observer.disconnect();};
