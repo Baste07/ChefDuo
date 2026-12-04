@@ -1,12 +1,39 @@
 export const DASHBOARD_LOADING_FLAG = "chefduo-admin-dashboard-loading";
 
+function parseTime(value) {
+  const match = String(value ?? "").trim().match(/^(-?(?:\d+\.?\d*|\.\d+))(ms|s)$/i);
+  if (!match) return 0;
+  const amount = Number(match[1]);
+  return Math.max(0, amount * (match[2].toLowerCase() === "s" ? 1000 : 1));
+}
+
+function opacityTransitionDurationMs(style) {
+  if (!style) return 0;
+  const properties = String(style.transitionProperty ?? "").split(",").map(value => value.trim());
+  const durations = String(style.transitionDuration ?? "").split(",").map(parseTime);
+  const delays = String(style.transitionDelay ?? "").split(",").map(parseTime);
+  let maximum = 0;
+
+  for (let index = 0; index < properties.length; index += 1) {
+    if (properties[index] !== "opacity" && properties[index] !== "all") continue;
+    const duration = durations[index % Math.max(durations.length, 1)] ?? 0;
+    const delay = delays[index % Math.max(delays.length, 1)] ?? 0;
+    maximum = Math.max(maximum, duration + delay);
+  }
+  return maximum;
+}
+
 export function createDashboardLoadingScreen({
   documentRef = globalThis.document,
   storageRef,
   prefersReducedMotion = () => globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false,
-  imageURL = "/assets/login-ingredients/chili.webp"
+  imageURL = "/assets/login-ingredients/chili.webp",
+  getComputedStyleRef = node => documentRef?.defaultView?.getComputedStyle?.(node) ?? globalThis.getComputedStyle?.(node),
+  setTimeoutRef = (callback, delay) => globalThis.setTimeout(callback, delay),
+  clearTimeoutRef = timer => globalThis.clearTimeout(timer)
 } = {}) {
   let screen = null;
+  let exitCleanup = null;
 
   const storage = () => {
     try { return storageRef ?? globalThis.sessionStorage; }
@@ -18,7 +45,17 @@ export function createDashboardLoadingScreen({
     catch { /* Storage can be unavailable in restricted browser contexts. */ }
   };
 
+  const clearExit = () => {
+    if (!exitCleanup) return;
+    const exit = exitCleanup;
+    exitCleanup = null;
+    exit.screen.removeEventListener("transitionend", exit.onTransition);
+    exit.screen.removeEventListener("transitioncancel", exit.onTransition);
+    if (exit.timer !== null) clearTimeoutRef(exit.timer);
+  };
+
   const removeScreen = () => {
+    clearExit();
     screen?.remove();
     screen = null;
   };
@@ -65,6 +102,8 @@ export function createDashboardLoadingScreen({
   const show = () => {
     const node = ensureScreen();
     if (!node) return false;
+    clearExit();
+    node.style.pointerEvents = "";
     node.classList.remove("is-leaving");
     return true;
   };
@@ -89,15 +128,35 @@ export function createDashboardLoadingScreen({
   const complete = () => {
     clearPending();
     if (!screen) return;
+    if (exitCleanup?.screen === screen) return;
     if (prefersReducedMotion()) {
       removeScreen();
       return;
     }
     const current = screen;
+    current.style.pointerEvents = "none";
     current.classList.add("is-leaving");
-    current.addEventListener("transitionend", event => {
-      if (event.target === current && event.propertyName === "opacity") removeScreen();
-    }, { once: true });
+    const exit = { screen: current, onTransition: null, timer: null };
+    const onTransition = event => {
+      if (exitCleanup !== exit || screen !== current || event.target !== current || event.propertyName !== "opacity") return;
+      removeScreen();
+    };
+    exit.onTransition = onTransition;
+    exitCleanup = exit;
+    current.addEventListener("transitionend", onTransition);
+    current.addEventListener("transitioncancel", onTransition);
+
+    let duration = 0;
+    try { duration = opacityTransitionDurationMs(getComputedStyleRef(current)); }
+    catch { /* If computed styles are unavailable, remove the overlay immediately. */ }
+    if (duration <= 0) {
+      removeScreen();
+      return;
+    }
+    // This is only a cleanup fallback for a missing/cancelled browser event; readiness is event-driven.
+    exit.timer = setTimeoutRef(() => {
+      if (exitCleanup === exit && screen === current) removeScreen();
+    }, duration + 80);
   };
 
   const dismiss = () => {
