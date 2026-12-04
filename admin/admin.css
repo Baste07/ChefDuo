@@ -1478,3 +1478,13 @@ dialog.draft-dialog.publication-review-dialog{width:min(860px,calc(100vw - 32px)
 @keyframes chefduo-dot-arrive{0%,8%{transform:scale(1.18);filter:brightness(1.12)}18%,100%{transform:scale(1);filter:brightness(1)}}
 @media(max-width:400px){.dashboard-loading__scene{transform:scale(.88)}}
 @media(prefers-reduced-motion:reduce){.dashboard-loading,.dashboard-loading__scene,.dashboard-loading__chili,.dashboard-loading__dot{animation:none;transition:none}.dashboard-loading__scene{scale:1;opacity:1}.dashboard-loading__chili{left:80px;top:18px;transform:none}.dashboard-loading__dot{animation:none}}
+/* Clearer hierarchy for publication review and saved-state choices. */
+.publication-summary{display:grid;gap:8px;margin:0 0 24px;padding:20px 22px;border:1px solid #dce4d0;border-left:4px solid #778953;border-radius:14px;background:#fff}
+.publication-summary-eyebrow{margin:0;color:#65744b;font-size:.68rem;line-height:1.4;font-weight:750;letter-spacing:.09em;text-transform:uppercase}
+.publication-summary h3{font-size:1.12rem;line-height:1.4;margin:0;letter-spacing:-.02em}
+.publication-summary p{font-size:.86rem;color:var(--muted);margin:0;line-height:1.6}
+.publication-card{padding:22px}
+.publication-comparison{margin-top:20px}
+.draft-history-option strong{line-height:1.45}
+.draft-history-option small{line-height:1.55}
+@media(max-width:600px){.publication-summary{padding:16px;margin-bottom:18px}.publication-card{padding:15px}.publication-comparison{margin-top:16px}}

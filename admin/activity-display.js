@@ -8,7 +8,7 @@ const role=value=>value==='owner'?'Super Admin':value==='admin'?'Admin':'account
 export function describeActivity(row,options={}){
   const action=String(row.action||'').toUpperCase(),entity=String(row.entity_type||'').split('.').pop(),before=row.before_value||{},after=row.after_value||{};
   if(action==='DRAFT_ITEM_UNDO')return {title:'Item changes undone',summary:'Pending customer-visible changes for one item were undone in the draft. Nothing was published.',tone:'draft'};
-  if(action==='DRAFT_SAVE'){const version=Number.isInteger(row.version)?row.version:Number.isInteger(after.version)?after.version:null;return {title:'Menu draft saved',summary:(row.actor_id&&row.actor_id===options.viewer?.id?'You saved changes to the menu':'Changes were saved to the menu')+(version!==null?' as Draft '+version:'')+'. Saving a draft does not publish it to customers.',tone:'draft'};}
+  if(action==='DRAFT_SAVE')return {title:'Draft changes saved',summary:(row.actor_id&&row.actor_id===options.viewer?.id?'You saved menu changes as a draft.':'Menu changes were saved as a draft.')+' These changes are not live until publication.',tone:'draft'};
   if(['DRAFT_RESTORE','RESTORE'].includes(action))return {title:'Restored a previous draft',summary:'A previous draft was restored for review. This did not publish the menu.',tone:'draft'};
   if(action==='PUBLISH')return {title:'Menu update published',summary:'The published menu was updated. This event records a publication.',tone:'published'};
   if(['RESTORE_PUBLISH','DRAFT_RESTORE_PUBLISH'].includes(action))return {title:'Draft restored and published',summary:'This event records a draft restoration and publication.',tone:'published'};

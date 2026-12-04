@@ -66,7 +66,12 @@ export function publicationReview(published, draft) {
 }
 
 export function recoveryLabel(snapshot) {
-  const title = 'Draft ' + snapshot.source_version;
-  if (snapshot.snapshot_side === 'before') return title + ' — recorded before saving Draft ' + snapshot.event_version;
-  return title + (snapshot.source_action === 'DRAFT_RESTORE' ? ' — recovered contents' : ' — saved contents');
+  const title = snapshot.snapshot_side === 'before'
+    ? 'Draft before a saved change'
+    : snapshot.source_action === 'DRAFT_RESTORE' ? 'Recovered draft changes' : 'Saved draft changes';
+  const date = new Date(snapshot.recorded_at);
+  const timestamp = Number.isFinite(date.getTime())
+    ? new Intl.DateTimeFormat('en-PH', {dateStyle:'medium',timeStyle:'medium',timeZone:'Asia/Manila'}).format(date) + ' PHT'
+    : 'Date unavailable';
+  return title + ' — ' + timestamp;
 }

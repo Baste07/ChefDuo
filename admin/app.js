@@ -19,7 +19,7 @@ import {productArrangement} from './product-arrangement.js';
 import {productPhoto} from './product-photo.js';
 import {attachIdleSession,beginIdleSession} from './idle-session.js';
 import {CatalogDrafts,parseCentavos} from "./catalog-drafts.js";
-import {catalogChanges,publicationReview,recoveryLabel,manilaDate} from "./draft-review.js";
+import {catalogChanges,publicationReview,manilaDate} from "./draft-review.js";
 import { bindImage, bindImagePreview } from "./images.js";
 import { accountOperation, readConfig, connection, allowPreview, authorize, loadCatalog, result, upload, imageURL, money, root } from "./data.js";
 import { createDashboardLoadingScreen } from "./dashboard-loading.js";
@@ -100,8 +100,8 @@ function toast(message,options) {
 function savedDraftNotice() {
   const n = e("div","toast");
   n.setAttribute("role","status");
-  n.append(e("strong","","Saved as Draft " + drafts.version),
-    e("p","","Your changes are saved, not live. Review the changes on the Dashboard before publishing."),
+  n.append(e("strong","","Changes saved"),
+    e("p","","Saved as a draft. These changes are not live until you publish."),
     link("Review on Dashboard",href(""),"button"));
   showNotification(n,{duration:12000,key:'Saved as Draft '+drafts.version});
 }
