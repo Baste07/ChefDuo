@@ -1140,6 +1140,14 @@ dialog[open]{animation:dialog-in 190ms var(--motion-ease)}dialog.is-closing{anim
 .invitation-notice{border-color:#dce2d3;background:#f2f5ed;color:#44513a}.account-protection{font-size:.9rem;padding:12px;border-left:3px solid #ddbb5c;background:#fff9e9}
 .account-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:18px}
 .account-card{display:grid;align-content:start;gap:18px;padding:22px;margin:0}.account-card h2{font-size:1rem;line-height:1.5;overflow-wrap:anywhere;margin:0}
+.admin-skeleton{background:linear-gradient(100deg,#f1f2ec 25%,#fafbf8 42%,#f1f2ec 62%);background-size:220% 100%;animation:admin-skeleton-shimmer 1.25s ease-in-out infinite;color:transparent!important}
+.seat-notice.admin-skeleton{min-height:74px;border-color:#e8ecdf}
+.account-card-skeleton{min-height:190px;gap:18px}
+.skeleton-line{display:block;width:72%;height:14px;border-radius:7px;background:#e8ebe2}.skeleton-title{width:88%;height:20px;margin-bottom:8px}.skeleton-short{width:42%}
+.activity-loading{min-height:54px;padding:18px 0;color:var(--muted)}
+@keyframes admin-skeleton-shimmer{to{background-position-x:-220%}}
+.admin-skeleton .skeleton-line{background:rgba(210,215,202,.8)}
+@media(prefers-reduced-motion:reduce){.admin-skeleton{animation:none;background-position:center}}
 .account-badges{display:flex;gap:8px;flex-wrap:wrap}.role-badge{display:inline-flex;align-items:center;border-radius:7px;padding:5px 9px;font-size:.8rem;background:#edf1e7;color:#3e5031;border:1px solid #dce3d0}
 .account-meta{display:grid;grid-template-columns:auto 1fr;column-gap:14px;row-gap:8px;margin:0;font-size:.85rem;line-height:1.6}.account-meta dt{color:var(--muted)}.account-meta dd{margin:0;overflow-wrap:anywhere}
 .account-card .actions{margin-top:auto;gap:8px;align-items:stretch}.account-card .actions button{font-size:.85rem;flex:1 1 auto}

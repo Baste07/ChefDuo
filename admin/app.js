@@ -24,6 +24,7 @@ import { bindImage, bindImagePreview } from "./images.js";
 import { accountOperation, readConfig, connection, allowPreview, authorize, loadCatalog, result, upload, imageURL, money, root } from "./data.js";
 import { createDashboardLoadingScreen } from "./dashboard-loading.js";
 import { revealDashboardContent } from "./dashboard-reveal.js";
+import { loadAdminPageData } from "./manage-admin-load.js";
 const inviteParams = new URLSearchParams(location.hash.slice(1));
 const invitationToken = inviteParams.get("token_hash");
 if (invitationToken) history.replaceState(null, "", location.pathname + location.search);
@@ -749,7 +750,12 @@ async function render({before,valid=()=>true}={}) {
     else if(currentRoute==='promotions')pageCleanup.push(promotionsPage(stage,{drafts,onDirty:value=>{pageDirty=value;},onSaved:async()=>{await refresh();await render();},bindPhoto:(img,row)=>bindImage(img,client,row),guard:guardSession,notify:toast}));
     else if(currentRoute==='audit-logs')await audit(stage);
     else if(currentRoute==='settings')await settings(stage);
-    else if(currentRoute==='admins')await manageAdmins(stage);
+    else if(currentRoute==='admins'){
+      const isCurrent=()=>ticket===renderSequence&&valid()&&!idleSession?.locked;
+      const pending=manageAdmins(stage,isCurrent);
+      if(isCurrent()){main.replaceChildren(stage);main.inert=false;main.removeAttribute('aria-busy');pageCleanup.push(()=>stage.remove());}
+      await pending;
+    }
     else stage.append(e('h1','','Page not found'),link('Return to overview',href('')));
   }catch(error){
     stage.replaceChildren(e('section','page-error'));
@@ -878,7 +884,7 @@ function promotionControl(promote, ownerSeats, userId) {
   blocked.append(promote, tooltip);
   return blocked;
 }
-async function manageAdmins(main) {
+async function manageAdmins(main,isCurrent=()=>true) {
   if (!preview && user?.adminRole !== "owner") throw new Error("Only an active Owner can manage administrators.");
   main.classList.add('admins-page');
   heading(main,'Manage admins','Manage account access and Super Admin seats. Each person uses their own sign-in.');
@@ -888,15 +894,38 @@ async function manageAdmins(main) {
     main.append(e("div", "empty", "Owner-only page preview. No account information or sample identities are shown. Sign-in and server authorization are required for management."));
     return;
   }
-  const data = await accountOperation(client, { action: "list" }), list = e("div", "account-list");
+  const seats=e('section','seat-notice admin-skeleton');seats.setAttribute('aria-hidden','true');
+  const list=e('div','account-list admin-skeleton');list.setAttribute('role','status');list.setAttribute('aria-label','Loading administrator accounts');
+  for(let index=0;index<3;index++){const card=e('article','panel account-card account-card-skeleton');card.append(e('span','skeleton-line skeleton-title'),e('span','skeleton-line'),e('span','skeleton-line skeleton-short'));list.append(card);}
+  const activity=e('section','panel activity-panel');
+  activity.append(addIcon(e('h2','icon-heading','Administrator activity'),'history',20),e('p','help','Account access history. Times are shown in Philippine time.'));
+  const activityLoading=e('div','activity-loading admin-skeleton');activityLoading.setAttribute('role','status');activityLoading.textContent='Loading recent activity…';activity.append(activityLoading);
+  main.append(seats,list,activity);
+  let rosterMembers=null,activityRows=null,activityContent=null;
+  let callbacks;
+  const showRosterError=error=>{if(!isCurrent())return;list.classList.remove('admin-skeleton');list.removeAttribute('aria-label');list.removeAttribute('aria-busy');list.setAttribute('role','alert');list.replaceChildren(e('div','empty','Administrator accounts could not be loaded. '+(error?.message||'Check your access and try again.')),button('Try again',async()=>{list.setAttribute('aria-busy','true');list.setAttribute('role','status');list.textContent='Retrying administrator accounts…';seats.classList.add('admin-skeleton');seats.replaceChildren();seats.setAttribute('aria-hidden','true');await loadAdminPageData({loadRoster,onRoster:callbacks.onRoster,onRosterError:showRosterError});}));};
+  const showActivityError=error=>{if(!isCurrent())return;activityLoading.classList.remove('admin-skeleton');activityLoading.classList.add('empty');activityLoading.setAttribute('role','alert');activityLoading.replaceChildren(document.createTextNode('Activity could not be loaded. '+(error?.message||'Try again.')),document.createTextNode(' '),button('Try again',async()=>{activityLoading.setAttribute('role','status');activityLoading.textContent='Retrying recent activity…';activityLoading.classList.add('admin-skeleton');await loadAdminPageData({loadActivity,onActivity:callbacks.onActivity,onActivityError:showActivityError});}));};
+  const paintActivity=()=>{
+    if(!activityRows)return;
+    activityLoading.remove();
+    activityContent?.remove();activityContent=e('div','admin-activity-content');
+    if(!activityRows.length)activityContent.append(e('p','muted','No administrator-management activity yet.'));
+    const entries=e('div','activity');for(const row of activityRows)entries.append(activityEntry(row,{viewer:user,actors:rosterMembers||[]}));activityContent.append(entries);activity.append(activityContent);
+  };
+  const loadRoster=()=>accountOperation(client,{action:'list'});
+  const loadActivity=async()=>result(await client.from("admin_audit_logs").select("*").order("occurred_at", { ascending: false }).order("id", { ascending: false }).limit(50));
+  callbacks={
+    onRoster:data=>{
+  if(!isCurrent())return;
+  list.replaceChildren();list.removeAttribute('aria-busy');list.removeAttribute('role');list.removeAttribute('aria-label');list.classList.remove('admin-skeleton');
   const ownerCount = data.members.filter((m) => m.role === "owner" && m.status === "active").length;
   const reservedOwners = data.invitations.filter(i => i.requested_role === "owner" && ["provisioning", "sent", "failed"].includes(i.status)).length;
   const ownerSeats = data.owner_capacity ?? {active:ownerCount,reserved:reservedOwners,limit:2};
   const full=ownerSeats.active+ownerSeats.reserved>=ownerSeats.limit;
   const seatsNotice=e('section','seat-notice');seatsNotice.setAttribute('role','status');
   seatsNotice.append(e('strong','','Super Admin seats: '+ownerSeats.active+' of '+ownerSeats.limit+' occupied'),e('p','',full?'All seats are occupied or reserved. Promotion is unavailable until a seat is free.':'Super Admin seats are available for authorized promotions.'));
-  if(ownerSeats.reserved)seatsNotice.append(e('p','',ownerSeats.reserved+' seat(s) reserved for pending invitations.'));
-  addIcon(seatsNotice,full?'triangle-alert':'users-round',20);main.append(seatsNotice);
+  if(ownerSeats.reserved)seatsNotice.append(e('p','',''+ownerSeats.reserved+' seat(s) reserved for pending invitations.'));
+  addIcon(seatsNotice,full?'triangle-alert':'users-round',20);seats.replaceWith(seatsNotice);rosterMembers=data.members;
   for (const item of [...data.members, ...data.invitations.map((i) => ({ ...i, role: i.requested_role || i.role || "admin", invitation_status: i.status, status: i.status, added_at: i.created_at, invitation_id: i.id }))]) {
     const card = e("article", "panel account-card");
     const badges=e('div','account-badges');badges.append(e('span','role-badge',item.role==='owner'?'Super Admin':'Admin'),e('span','status '+item.status,({active:'Active',disabled:'Disabled',invited:'Invited',revoked:'Access revoked',sent:'Invitation sent',failed:'Needs attention',provisioning:'Preparing invitation'})[item.status]||'Status unavailable'));
@@ -922,13 +951,12 @@ async function manageAdmins(main) {
     list.append(card);
   }
   if (!data.members.length && !data.invitations.length) list.append(e("div", "empty", "Administrator accounts will appear here after initial setup."));
-  main.append(list);
-  const activity = e("section", "panel activity-panel");
-  activity.append(addIcon(e("h2", "icon-heading", "Administrator activity"),"history",20),e("p","help","Account access history. Times are shown in Philippine time."));
-  const rows = result(await client.from("admin_audit_logs").select("*").order("occurred_at", { ascending: false }).order("id", { ascending: false }).limit(50));
-  if (!rows.length) activity.append(e("p", "muted", "No administrator-management activity yet."));
-  const entries=e('div','activity');for(const row of rows)entries.append(activityEntry(row,{viewer:user,actors:data.members}));activity.append(entries);
-  main.append(activity);
+  paintActivity();
+    },
+    onActivity:rows=>{if(!isCurrent())return;activityRows=rows;paintActivity();}
+  };
+  const reads=loadAdminPageData({loadRoster,loadActivity,...callbacks,onRosterError:showRosterError,onActivityError:showActivityError});
+  await reads;
 }
 function inviteAdmin() {
   guardSession();
