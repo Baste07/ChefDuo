@@ -241,7 +241,7 @@ function shell() {
   aside.append(brand);
   const nav = e("nav", "nav");
   nav.setAttribute("aria-label", "Administration");
-  for (const [r, label] of [["", "Overview"], ["products", "Products"], ["categories", "Categories"], ["promotions", "Labels & Promotions"], ["audit-logs", "Activity log"], ["settings", "Account"]]) nav.append(link(label, href(r), route === r || r === "products" && route.startsWith("products/") ? "active" : ""));
+  for (const [r, label] of [["", "Overview"], ["categories", "Categories"], ["products", "Products"], ["promotions", "Labels & Promotions"], ["audit-logs", "Activity log"], ["settings", "Account"]]) nav.append(link(label, href(r), route === r || r === "products" && route.startsWith("products/") || r === "categories" && route.startsWith("categories/") ? "active" : ""));
   if (user?.adminRole === "owner") nav.append(link("Manage admins", href("admins"), route === "admins" ? "active" : ""));
   nav.append(button("Sign out", async () => {
     if(idleSession) {idleSession.logout();return;}

@@ -62,6 +62,22 @@ button:disabled {
   color: #b02630;
   border-color: #e7bdc1;
 }
+.draft-delete-action.primary {
+  color: #fff;
+}
+.draft-delete-action.primary:hover:not(:disabled) {
+  color: #fff;
+  background: #ad2730;
+  border-color: #ad2730;
+}
+.draft-delete-action.primary:disabled,
+.draft-delete-action.primary:hover:disabled {
+  color: #782832;
+  background: #f8e7e9;
+  border-color: #e7bdc1;
+  opacity: 1;
+  cursor: not-allowed;
+}
 input,
 select,
 textarea {
