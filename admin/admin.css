@@ -1462,3 +1462,18 @@ dialog.draft-dialog.publication-review-dialog{width:min(860px,calc(100vw - 32px)
   .shell .aside-bottom{display:none}
 }
 @media(prefers-reduced-motion:reduce){.shell,.shell>aside,.shell .nav-label,.shell .brand-logo,.shell .brand-copy,.shell .brand small,.shell .sidebar-toggle .ui-icon{transition:none!important}}
+
+/* Post-authentication handoff: keep the dashboard covered until its initial Overview render completes. */
+.dashboard-loading{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;background:#f8f5ec;opacity:1;transition:opacity 220ms ease-out}
+.dashboard-loading.is-leaving{opacity:0;pointer-events:none}
+.dashboard-loading__announcement{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.dashboard-loading__scene{position:relative;display:block;width:208px;height:112px}
+.dashboard-loading__chili{position:absolute;top:8px;left:0;width:48px;height:48px;object-fit:contain;animation:chefduo-chili-hop 1800ms cubic-bezier(.45,.05,.55,.95) infinite;will-change:transform}
+.dashboard-loading__dot{position:absolute;top:88px;width:12px;height:12px;border-radius:50%;background:#c92f3d;transform:scale(1);animation:chefduo-dot-arrive 1800ms ease-out infinite;will-change:transform,filter}
+.dashboard-loading__dot--1{left:18px;animation-delay:0ms}
+.dashboard-loading__dot--2{left:98px;animation-delay:540ms}
+.dashboard-loading__dot--3{left:178px;animation-delay:1080ms}
+@keyframes chefduo-chili-hop{0%,8%,100%{transform:translate(0,25px) rotate(0)}19%{transform:translate(40px,-4px) rotate(-18deg)}30%,38%{transform:translate(80px,25px) rotate(0)}49%{transform:translate(120px,-4px) rotate(-18deg)}60%,68%{transform:translate(160px,25px) rotate(0)}79%{transform:translate(120px,-9px) rotate(180deg)}90%{transform:translate(0,25px) rotate(360deg)}}
+@keyframes chefduo-dot-arrive{0%,8%{transform:scale(1.18);filter:brightness(1.12)}18%,100%{transform:scale(1);filter:brightness(1)}}
+@media(max-width:400px){.dashboard-loading__scene{transform:scale(.88)}}
+@media(prefers-reduced-motion:reduce){.dashboard-loading,.dashboard-loading__chili,.dashboard-loading__dot{animation:none;transition:none}.dashboard-loading__chili{left:80px;top:18px;transform:none}.dashboard-loading__dot{animation:none}}

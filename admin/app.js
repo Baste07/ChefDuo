@@ -22,6 +22,7 @@ import {CatalogDrafts,parseCentavos} from "./catalog-drafts.js";
 import {catalogChanges,publicationReview,recoveryLabel,manilaDate} from "./draft-review.js";
 import { bindImage, bindImagePreview } from "./images.js";
 import { accountOperation, readConfig, connection, allowPreview, authorize, loadCatalog, result, upload, imageURL, money, root } from "./data.js";
+import { createDashboardLoadingScreen } from "./dashboard-loading.js";
 const inviteParams = new URLSearchParams(location.hash.slice(1));
 const invitationToken = inviteParams.get("token_hash");
 if (invitationToken) history.replaceState(null, "", location.pathname + location.search);
@@ -30,6 +31,9 @@ const adminURL = new URL("admin/", root);
 const preview = new URLSearchParams(location.search).get("preview") === "1";
 const path = location.pathname.replace(adminURL.pathname, "").replace(/\/$/, "");
 let route = path.replace(/\/index\.html$/, "").replace(/^index\.html$/, "");
+const dashboardLoading = createDashboardLoadingScreen();
+if (route === "" && !preview) dashboardLoading.resume();
+else dashboardLoading.clearPending();
 let drafts;
 let imageEditing = false, existingItemsOnly = true;
 let idleSession;
@@ -223,8 +227,10 @@ async function login() {
       }
       // A verified new login replaces the expired/signed-out inactivity marker.
       beginIdleSession(user.id);
+      dashboardLoading.begin();
       location.href = href("");
     } catch (err) {
+      dashboardLoading.dismiss();
       message.className = "error";
       message.textContent = err.message;
     } finally {
@@ -324,6 +330,7 @@ async function dashboard(main) {
     publicationStatusView=menuUpdates({drafts,onReview:showDraftChanges,onRecover:showDraftRecovery,feedback:publicationFeedback});
     pageCleanup.push(publicationStatusView.dispose);
     main.append(publicationStatusView.element);
+    await publicationStatusView.ready;
   } else main.append(e("p","notice","Catalog editing and publishing are disabled. The published customer menu remains available."));
   const grid = e("div", "two"), activity = e("section", "panel"), quick = e("section", "panel");
   activity.append(addIcon(e("h2", "icon-heading", "Recent menu activity"),"history",20), recent(preview ? [] : drafts && drafts.editingEnabled!==false ? (await draftActivity()).slice(0,5) : result(await client.from("menu_audit_logs").select("*").order("occurred_at", { ascending: false }).limit(5))));
@@ -747,7 +754,7 @@ async function render({before,valid=()=>true}={}) {
     stage.replaceChildren(e('section','page-error'));
     stage.firstChild.append(e('h1','','This page could not be loaded'),e('p','error',error.message),button('Try again',()=>render({before:async()=>{await ensureAccess(true);await refresh();}})));
   }finally{
-    if(ticket===renderSequence&&valid()&&!idleSession?.locked){main.replaceChildren(stage);main.inert=false;main.removeAttribute('aria-busy');updateNav();if(before){const h=main.querySelector('h1');if(h){h.tabIndex=-1;h.focus({preventScroll:true});}}}
+    if(ticket===renderSequence&&valid()&&!idleSession?.locked){main.replaceChildren(stage);main.inert=false;main.removeAttribute('aria-busy');updateNav();if(before){const h=main.querySelector('h1');if(h){h.tabIndex=-1;h.focus({preventScroll:true});}}if(currentRoute==="")dashboardLoading.complete();}
   }
 }
 function installNavigation(){
@@ -787,18 +794,21 @@ async function start() {
       return;
     }
     if (!client) {
+      dashboardLoading.dismiss();
       location.replace(new URL("login/", adminURL));
       return;
     }
     user = await authorize(client);
     if (!user) {
       await client.auth.signOut();
+      dashboardLoading.dismiss();
       location.replace(new URL("login/", adminURL));
       return;
     }
+    if (route === "") dashboardLoading.show();
     checkedAt=performance.now();
     idleSession=attachIdleSession({client,user,app,loginURL:new URL("login/",adminURL).href});
-    if(idleSession.locked)return;
+    if(idleSession.locked){dashboardLoading.dismiss();return;}
     client.auth.onAuthStateChange((event,session) => {
       if(event === "SIGNED_OUT"){if(passwordSignOutPending)return;if(!idleSession.locked)idleSession.signedOut();stopPrivateNavigation();location.replace(new URL("login/",adminURL));}
       else if(session?.user?.id&&user&&session.user.id!==user.id){idleSession.signedOut();stopPrivateNavigation();location.replace(new URL("login/",adminURL));}
@@ -822,6 +832,7 @@ async function start() {
     try{if(sessionStorage.getItem("chefduo-draft-saved")){sessionStorage.removeItem("chefduo-draft-saved");savedDraftNotice();}}catch{}
   } catch (err) {
     app.replaceChildren(e("p", "error", err.message), link("Return to sign in", new URL("login/", adminURL).href));
+    dashboardLoading.complete();
   }
 }
 start();
